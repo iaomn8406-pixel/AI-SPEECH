@@ -17,6 +17,18 @@ export default function AdminPlansPage() {
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+  const [payToggles, setPayToggles] = useState({ online: true, manual: true });
+
+  useEffect(() => {
+    AppStore.supabase
+      ?.from('platform_settings')
+      .select('key, value')
+      .in('key', ['online_payment_enabled', 'manual_payment_enabled'])
+      .then(({ data }) => {
+        const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
+        setPayToggles({ online: m.online_payment_enabled !== false, manual: m.manual_payment_enabled !== false });
+      });
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +58,8 @@ export default function AdminPlansPage() {
       { key: 'default_currency', value: settings.default_currency },
       { key: 'payment_instructions', value: settings.payment_instructions },
       { key: 'yearly_discount_note', value: settings.yearly_discount_note },
+      { key: 'online_payment_enabled', value: payToggles.online },
+      { key: 'manual_payment_enabled', value: payToggles.manual },
     ].map((r) => ({ ...r, updated_at: new Date().toISOString() }));
     const { error } = await sb.from('platform_settings').upsert(rows);
     flash(error ? error.message : 'تم حفظ الإعدادات ✓');
@@ -194,6 +208,16 @@ export default function AdminPlansPage() {
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
                 />
               </label>
+              <div className="flex flex-wrap gap-4 text-sm font-bold">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={payToggles.online} onChange={(e) => setPayToggles({ ...payToggles, online: e.target.checked })} className="w-5 h-5 accent-indigo-600" />
+                  الدفع الأونلاين (Paymob)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={payToggles.manual} onChange={(e) => setPayToggles({ ...payToggles, manual: e.target.checked })} className="w-5 h-5 accent-indigo-600" />
+                  التحويل اليدوي (InstaPay / محافظ)
+                </label>
+              </div>
               <button type="button" onClick={saveSettings} className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm flex items-center gap-2">
                 <Save className="w-4 h-4" /> حفظ الإعدادات
               </button>

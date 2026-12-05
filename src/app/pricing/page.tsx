@@ -208,12 +208,44 @@ function CheckoutModal({
 }) {
   const [method, setMethod] = useState('InstaPay');
   const [reference, setReference] = useState('');
+  const [payCfg, setPayCfg] = useState<{ online: boolean; manual: boolean } | null>(null);
+  const [mode, setMode] = useState<'online' | 'manual'>('online');
+  const [phone, setPhone] = useState(AppStore.getProfile()?.phone || '');
+
+  useEffect(() => {
+    fetch('/api/payments/config')
+      .then((r) => r.json())
+      .then((c) => {
+        setPayCfg(c);
+        setMode(c.online ? 'online' : 'manual');
+      })
+      .catch(() => setPayCfg({ online: false, manual: true }));
+  }, []);
+
+  const payOnline = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const res = await fetch('/api/payments/paymob/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_id: plan.id, billing_cycle: cycle, phone }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.url) throw new Error(d.error || 'تعذر فتح صفحة الدفع');
+      window.location.href = d.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'خطأ');
+      setBusy(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'online') return payOnline();
     if (reference.trim().length < 3) return setError('اكتب رقم العملية أو رقم المحفظة اللي حولت منها');
     setBusy(true);
     setError('');
@@ -247,7 +279,37 @@ function CheckoutModal({
                 المبلغ المطلوب: <b className="text-indigo-700">{formatPrice(amount, currency)}</b> ({cycle === 'yearly' ? 'سنوي' : 'شهري'})
               </p>
             </div>
-            {instructions && <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 leading-relaxed whitespace-pre-wrap">{instructions}</div>}
+            {!payCfg ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+              </div>
+            ) : (
+              payCfg.online &&
+              payCfg.manual && (
+                <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl text-xs font-bold">
+                  <button type="button" onClick={() => setMode('online')} className={`py-2.5 rounded-lg ${mode === 'online' ? 'bg-white shadow' : ''}`}>
+                    💳 دفع أونلاين فوري
+                  </button>
+                  <button type="button" onClick={() => setMode('manual')} className={`py-2.5 rounded-lg ${mode === 'manual' ? 'bg-white shadow' : ''}`}>
+                    🏦 تحويل يدوي
+                  </button>
+                </div>
+              )
+            )}
+            {payCfg && mode === 'online' && (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-600 leading-relaxed">
+                  ادفع بالكارت (فيزا/ماستر/ميزة) أو المحفظة (فودافون كاش وغيرها) عن طريق Paymob، وباقتك هتتفعل أوتوماتيك فور نجاح الدفع.
+                  {currency === 'USD' && <b className="block text-indigo-700 mt-1">الدفع بيتم بالجنيه المصري بما يعادل السعر.</b>}
+                </p>
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-gray-700">رقم الموبايل</span>
+                  <input value={phone} onChange={(e) => setPhone(e.target.value)} dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm text-right" />
+                </label>
+              </div>
+            )}
+            {payCfg && mode === 'manual' && instructions && <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 leading-relaxed whitespace-pre-wrap">{instructions}</div>}
+            {payCfg && mode === 'manual' && (<>
             <label className="block space-y-1">
               <span className="text-xs font-bold text-gray-700">طريقة الدفع</span>
               <select value={method} onChange={(e) => setMethod(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm">
@@ -260,10 +322,11 @@ function CheckoutModal({
               <span className="text-xs font-bold text-gray-700">رقم العملية / الرقم المحوَّل منه</span>
               <input value={reference} onChange={(e) => setReference(e.target.value)} dir="ltr" className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
             </label>
+            </>)}
             {error && <p className="text-xs text-rose-600 font-bold">{error}</p>}
             <div className="flex gap-2">
-              <button type="submit" disabled={busy} className="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-black text-sm disabled:opacity-60">
-                {busy ? 'جاري الإرسال...' : 'تأكيد طلب الاشتراك'}
+              <button type="submit" disabled={busy || !payCfg || (!payCfg.online && !payCfg.manual)} className="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-black text-sm disabled:opacity-60">
+                {busy ? 'جاري التحويل...' : mode === 'online' ? `ادفع ${formatPrice(amount, currency)}` : 'تأكيد طلب الاشتراك'}
               </button>
               <button type="button" onClick={onClose} className="px-4 rounded-xl bg-slate-100 font-bold text-sm">
                 إلغاء

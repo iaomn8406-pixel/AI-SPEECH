@@ -9,6 +9,7 @@ import { useStoreVersion } from '@/lib/store/use-store';
 import type { Plan, PlatformFeature } from '@/types/models';
 import { Crown, User, Gauge, Receipt, Save, KeyRound } from 'lucide-react';
 import Link from 'next/link';
+import NotificationPrefsCard from '@/components/common/NotificationPrefsCard';
 
 const STATUS: Record<string, [string, string]> = {
   pending: ['بانتظار المراجعة', 'bg-amber-100 text-amber-800'],
@@ -27,6 +28,23 @@ export default function AccountPage() {
   const [name, setName] = useState(profile?.full_name || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [msg, setMsg] = useState('');
+  const [payment, setPayment] = useState<string | null>(null);
+
+  // رجوع من صفحة الدفع: التفعيل بيوصل من Paymob خلال ثواني، فبنحدّث البيانات
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get('payment');
+    if (!p) return;
+    setPayment(p);
+    window.history.replaceState(null, '', '/account');
+    if (p === 'success') {
+      const t1 = setTimeout(() => AppStore.hydrate(true), 2500);
+      const t2 = setTimeout(() => AppStore.hydrate(true), 8000);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+  }, []);
 
   useEffect(() => {
     AppStore.loadPricing().then((d) => {
@@ -56,6 +74,18 @@ export default function AccountPage() {
       <Navbar />
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
         <h1 className="text-2xl sm:text-3xl font-black text-gray-900">حسابي واشتراكي</h1>
+        {payment && (
+          <div
+            className={`p-4 rounded-2xl border text-sm font-bold ${
+              payment === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {payment === 'success'
+              ? 'تم الدفع بنجاح 🎉 باقتك بتتفعل دلوقتي — لو متحدثتش خلال دقيقة اعمل تحديث للصفحة.'
+              : 'العملية متمتش. مفيش أي مبلغ اتخصم لو الدفع فشل — جرّب تاني أو استخدم التحويل اليدوي.'}
+          </div>
+        )}
+        <NotificationPrefsCard />
 
         <section className="bg-gradient-to-l from-indigo-600 to-purple-700 text-white rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import BannerArt from '@/components/common/BannerArt';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
@@ -10,6 +11,7 @@ import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import NoChildState from '@/components/parent/NoChildState';
 import GenerateSessionCard from '@/components/parent/GenerateSessionCard';
+import StreakBadgesCard from '@/components/parent/StreakBadgesCard';
 import { Child, SessionResult, ChildGoal, Session } from '@/types/models';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import { 
@@ -75,7 +77,8 @@ export default function ParentDashboardPage() {
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-x-hidden">
           
           {/* Welcome & Child Hero Card */}
-          <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+          <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative isolate overflow-hidden min-h-[300px] md:min-h-[260px]">
+            <BannerArt name="parent-dashboard" />
             <div className="relative z-10 space-y-3 text-center md:text-right">
               <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-3.5 py-1 rounded-full text-xs font-bold text-yellow-300">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -154,6 +157,8 @@ export default function ParentDashboardPage() {
               </div>
             </div>
           </div>
+
+          <StreakBadgesCard results={results} childName={activeChild.name} />
 
           <GenerateSessionCard child={activeChild} />
 

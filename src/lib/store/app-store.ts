@@ -374,7 +374,9 @@ export class AppStore {
     this.emit('auth-changed');
   }
 
-  static async updateProfile(patch: Partial<Pick<AppProfile, 'full_name' | 'phone' | 'specialization' | 'clinic_name' | 'bio' | 'avatar_url'>>) {
+  static async updateProfile(
+    patch: Partial<Pick<AppProfile, 'full_name' | 'phone' | 'specialization' | 'clinic_name' | 'bio' | 'avatar_url' | 'notify_email' | 'notify_whatsapp'>>
+  ) {
     const sb = this.supabase;
     const p = this.state.profile;
     if (!sb || !p) throw new Error('غير مسجل');

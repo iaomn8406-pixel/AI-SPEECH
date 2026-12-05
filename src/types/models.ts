@@ -347,6 +347,8 @@ export interface AppProfile {
   is_suspended: boolean;
   linked_specialist_id?: string | null;
   last_seen_at?: string | null;
+  notify_email?: boolean;
+  notify_whatsapp?: boolean;
   created_at: string;
 }
 

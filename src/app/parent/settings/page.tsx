@@ -8,6 +8,7 @@ import Footer from '@/components/layout/Footer';
 import { Settings, Shield, Bell, Moon, Globe, CheckCircle2, Volume2, Sparkles, Mic } from 'lucide-react';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 import SpecialistLinkCard from '@/components/parent/SpecialistLinkCard';
+import NotificationPrefsCard from '@/components/common/NotificationPrefsCard';
 import { speakArabicText } from '@/lib/ai/speech';
 
 export default function ParentSettingsPage() {
@@ -72,6 +73,7 @@ export default function ParentSettingsPage() {
           </div>
 
           <SpecialistLinkCard />
+          <NotificationPrefsCard />
 
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm space-y-6">
             

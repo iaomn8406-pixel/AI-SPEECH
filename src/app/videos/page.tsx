@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import BannerArt from '@/components/common/BannerArt';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import { AppStore } from '@/lib/store/app-store';
@@ -66,7 +67,8 @@ export default function VideosPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-10 rounded-3xl shadow-xl relative overflow-hidden">
+        <div className="relative isolate overflow-hidden min-h-[300px] md:min-h-[260px] bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-10 rounded-3xl shadow-xl">
+          <BannerArt name="videos" tone="dark" />
           <div className="space-y-3 relative z-10 max-w-2xl">
             <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-black text-pink-200">
               <Video className="w-3.5 h-3.5" />

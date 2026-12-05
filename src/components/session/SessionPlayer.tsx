@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Session, SessionActivity } from '@/types/models';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { analyzeChildSpeech } from '@/lib/ai/speech';
+import { computeBadges, computeStreak, type Badge } from '@/lib/progress/streak';
 import { speak, unlockAudio } from '@/lib/voice/tts';
 import { MicListener, recordOneUtterance, blobToBase64, micErrorMessage } from '@/lib/voice/mic';
 import MascotAvatar from '@/components/child/MascotAvatar';
@@ -33,6 +34,14 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   const [score, setScore] = useState(0);
   const [attempts, setAttempts] = useState(0);
   const startedAtRef = useRef(Date.now());
+  // refs عشان الإكمال بيتنادى من setTimeout وممكن يشوف قيم قديمة
+  const scoreRef = useRef(0);
+  const attemptsRef = useRef(0);
+  useEffect(() => {
+    scoreRef.current = score;
+    attemptsRef.current = attempts;
+  }, [score, attempts]);
+  const [celebration, setCelebration] = useState<{ accuracy: number; streak: number; newBadges: Badge[] }>({ accuracy: 0, streak: 0, newBadges: [] });
   const [lockedFeature, setLockedFeature] = useState<{ key: string; name: string }>({ key: 'live_call', name: 'مكالمة الأخصائية الذكية' });
   const [hasInteracted, setHasInteracted] = useState(false);
 
@@ -386,16 +395,19 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     }
   };
 
-  const handleSessionCompleted = () => {
-    setShowCelebration(true);
+  const handleSessionCompleted = async () => {
     setMascotState('celebrating');
-
-    if (!activeChild) return;
     // نتيجة حقيقية: الإجابات الصحيحة ÷ عدد المحاولات
-    const correct = Math.round(score / 25);
-    const totalAttempts = Math.max(attempts, correct, 1);
+    const correct = Math.round(scoreRef.current / 25);
+    const totalAttempts = Math.max(attemptsRef.current, correct, 1);
     const accuracy = Math.min(100, Math.round((correct / totalAttempts) * 100));
-    DemoStore.addSessionResult({
+    if (!activeChild) {
+      setCelebration({ accuracy, streak: 0, newBadges: [] });
+      setShowCelebration(true);
+      return;
+    }
+    const before = new Set(computeBadges(DemoStore.getSessionResults(activeChild.id)).filter((b) => b.earned).map((b) => b.id));
+    await DemoStore.addSessionResult({
       child_id: activeChild.id,
       session_id: session.id,
       session_title_ar: session.title_ar,
@@ -408,6 +420,13 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       pronunciation_accuracy: accuracy,
       ai_summary: `أتم ${activeChild.name} الجلسة بـ ${correct} إجابة صحيحة من ${totalAttempts} محاولة (دقة ${accuracy}%).`,
     });
+    const results = DemoStore.getSessionResults(activeChild.id);
+    setCelebration({
+      accuracy,
+      streak: computeStreak(results).current,
+      newBadges: computeBadges(results).filter((b) => b.earned && !before.has(b.id)),
+    });
+    setShowCelebration(true);
   };
 
   const progressPct = Math.round(((currentIdx + 1) / session.activities.length) * 100);
@@ -631,7 +650,9 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       <CelebrationModal
         isOpen={showCelebration}
         score={score}
-        accuracy={95}
+        accuracy={celebration.accuracy}
+        streak={celebration.streak}
+        newBadges={celebration.newBadges}
         sessionTitle={session.title_ar}
         onNext={() => {
           window.location.href = '/parent';

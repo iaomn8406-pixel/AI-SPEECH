@@ -11,6 +11,8 @@ interface CelebrationModalProps {
   sessionTitle: string;
   onNext: () => void;
   onRetry: () => void;
+  streak?: number;
+  newBadges?: Array<{ id: string; icon: string; title: string }>;
 }
 
 export default function CelebrationModal({
@@ -20,7 +22,10 @@ export default function CelebrationModal({
   sessionTitle,
   onNext,
   onRetry,
+  streak = 0,
+  newBadges = [],
 }: CelebrationModalProps) {
+  const stars = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
   useEffect(() => {
     if (isOpen) {
       // Trigger joyful celebratory confetti
@@ -59,9 +64,9 @@ export default function CelebrationModal({
         {/* Score & Stars Display */}
         <div className="bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 rounded-2xl p-4 border border-amber-200/60 mb-6">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <Star className="w-7 h-7 text-amber-500 fill-amber-400" />
-            <Star className="w-9 h-9 text-amber-500 fill-amber-400 -mt-2" />
-            <Star className="w-7 h-7 text-amber-500 fill-amber-400" />
+            <Star className={`w-7 h-7 text-amber-500 ${stars >= 1 ? 'fill-amber-400' : ''}`} />
+            <Star className={`w-9 h-9 text-amber-500 -mt-2 ${stars >= 2 ? 'fill-amber-400' : ''}`} />
+            <Star className={`w-7 h-7 text-amber-500 ${stars >= 3 ? 'fill-amber-400' : ''}`} />
           </div>
           <div className="flex items-center justify-around mt-3 pt-3 border-t border-amber-200/50">
             <div>
@@ -75,6 +80,20 @@ export default function CelebrationModal({
             </div>
           </div>
         </div>
+
+        {(streak > 0 || newBadges.length > 0) && (
+          <div className="mb-4 space-y-2">
+            {streak > 0 && (
+              <p className="text-sm font-black text-orange-600 bg-orange-50 border border-orange-200 rounded-xl py-2">🔥 سلسلة {streak} {streak === 1 ? 'يوم' : 'أيام'} ورا بعض!</p>
+            )}
+            {newBadges.map((b) => (
+              <div key={b.id} className="flex items-center justify-center gap-2 bg-violet-50 border border-violet-200 rounded-xl py-2 animate-pop-in">
+                <span className="text-2xl">{b.icon}</span>
+                <span className="text-sm font-black text-violet-800">شارة جديدة: {b.title}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Motivational Message */}
         <p className="text-xs sm:text-sm text-indigo-900 bg-indigo-50 p-3 rounded-xl mb-6 font-semibold">

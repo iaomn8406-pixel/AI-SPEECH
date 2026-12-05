@@ -54,6 +54,10 @@ alter table public.profiles add column if not exists is_verified boolean not nul
 alter table public.profiles add column if not exists linked_specialist_id uuid references public.profiles(id) on delete set null;
 alter table public.profiles add column if not exists is_suspended boolean not null default false;
 alter table public.profiles add column if not exists last_seen_at timestamptz;
+-- تفضيلات التنبيهات (المرحلة 1)
+alter table public.profiles add column if not exists notify_email boolean not null default true;
+alter table public.profiles add column if not exists notify_whatsapp boolean not null default false;
+alter table public.profiles add column if not exists reminder_hour int not null default 17 check (reminder_hour between 0 and 23);
 create unique index if not exists profiles_promo_code_upper_idx on public.profiles (upper(promo_code));
 
 -- هل المستخدم الحالي أدمن؟ (security definer عشان يتجنب recursion في RLS)
@@ -471,6 +475,23 @@ create table if not exists public.subscriptions (
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_subscriptions_user on public.subscriptions(user_id, status);
+alter table public.subscriptions add column if not exists payment_provider text not null default 'manual';
+alter table public.subscriptions add column if not exists provider_ref text;
+alter table public.subscriptions add column if not exists paid_at timestamptz;
+alter table public.subscriptions add column if not exists renewal_of uuid references public.subscriptions(id) on delete set null;
+
+-- سجل الرسائل المبعوتة (عشان التذكير ميتكررش لنفس الشخص في نفس اليوم)
+create table if not exists public.message_log (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete cascade,
+  channel text not null check (channel in ('email', 'whatsapp', 'inapp')),
+  kind text not null,
+  ref text,
+  status text not null default 'sent',
+  error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_message_log_user on public.message_log(user_id, kind, created_at desc);
 
 -- طلب الاشتراك: السعر بيتحسب في السيرفر من الباقة وسعر الدولار — مش من المتصفح
 create or replace function public.subscription_guard()
@@ -675,6 +696,19 @@ language sql stable security definer set search_path = public as $$
    where (select role from me) = 'admin' or f.audience = (select role from me);
 $$;
 
+-- هل مستخدم معيّن عنده ميزة؟ (للمهام المجدولة على السيرفر بس — service role)
+create or replace function public.user_has_feature(p_user uuid, p_key text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select f.is_enabled and coalesce(pf.included, false)
+      from public.features f
+      left join public.plan_features pf on pf.feature_key = f.key and pf.plan_id = public.my_plan_id(p_user)
+     where f.key = p_key
+  ), false);
+$$;
+revoke execute on function public.user_has_feature(uuid, text) from public, anon, authenticated;
+grant execute on function public.user_has_feature(uuid, text) to service_role;
+
 -- تسجيل آخر ظهور (عشان لوحة الأدمن تعرض "نشط الآن")
 create or replace function public.touch_last_seen()
 returns void language sql security definer set search_path = public as $$
@@ -762,6 +796,7 @@ alter table public.subscriptions enable row level security;
 alter table public.platform_settings enable row level security;
 alter table public.ai_secrets enable row level security;
 alter table public.usage_logs enable row level security;
+alter table public.message_log enable row level security;
 
 -- حذف السياسات القديمة قبل إعادة إنشائها
 do $$
@@ -902,6 +937,9 @@ create policy settings_admin on public.platform_settings for all using (public.i
 
 -- ai_secrets: لا يوجد أي policy عن قصد ← لا يقرأه إلا السيرفر بالـ service role
 
+-- message_log: الأدمن يشوفه بس، والكتابة من السيرفر (service role)
+create policy message_log_admin on public.message_log for select using (public.is_admin());
+
 -- usage_logs
 create policy usage_select on public.usage_logs for select using (user_id = auth.uid() or public.is_admin());
 create policy usage_insert on public.usage_logs for insert with check (user_id = auth.uid());
@@ -946,7 +984,9 @@ insert into public.platform_settings (key, value) values
   ('voice_same_as_text', 'false'),
   ('audio_ai_provider', '"auto"'),
   ('image_provider', '"auto"'),
-  ('image_model', '""')
+  ('image_model', '""'),
+  ('online_payment_enabled', 'true'),
+  ('manual_payment_enabled', 'true')
 on conflict (key) do nothing;
 
 insert into public.video_categories (id, name_ar, icon, sort_order) values
@@ -969,6 +1009,8 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('progress_reports', 'parent', 'تقارير التقدم التفصيلية', 'رسوم بيانية ونسب تحسن لكل مهارة', '📈', false, null, 7),
   ('specialist_videos', 'parent', 'فيديوهات الأخصائيين', 'مكتبة فيديوهات تمارين من أخصائيين معتمدين', '🎬', false, null, 8),
   ('specialist_link', 'parent', 'الربط مع أخصائي', 'ربط طفلك بأخصائي يتابع تقدمه ويكتب له أهداف', '🩺', false, null, 9),
+  ('whatsapp_reminders', 'parent', 'تذكير يومي على واتساب', 'رسالة يومية بميعاد جلسة طفلك وسلسلة أيامه', '💬', false, null, 10),
+  ('weekly_report', 'parent', 'تقرير أسبوعي على الإيميل', 'ملخص أسبوعي بتقدم طفلك مع تقرير قابل للطباعة PDF', '📧', false, null, 11),
   -- الأخصائي
   ('spec_children', 'specialist', 'إدارة حالات الأطفال', 'متابعة الأطفال المرتبطين بكودك وكتابة الملاحظات', '🗂️', false, 'حالة', 1),
   ('spec_goals', 'specialist', 'الأهداف العلاجية', 'إضافة واعتماد أهداف علاجية لكل طفل', '🎯', false, null, 2),
@@ -998,6 +1040,12 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('parent-free', 'progress_reports', false, null),
   ('parent-free', 'specialist_videos', true, null),
   ('parent-free', 'specialist_link', true, null),
+  ('parent-free', 'whatsapp_reminders', false, null),
+  ('parent-free', 'weekly_report', false, null),
+  ('parent-plus', 'whatsapp_reminders', true, null),
+  ('parent-plus', 'weekly_report', true, null),
+  ('parent-family', 'whatsapp_reminders', true, null),
+  ('parent-family', 'weekly_report', true, null),
   ('parent-plus', 'interactive_sessions', true, null),
   ('parent-plus', 'children_profiles', true, 2),
   ('parent-plus', 'ai_consultation', true, 30),

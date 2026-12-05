@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import IntegrationsPanel from '@/components/admin/IntegrationsPanel';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan, Subscription, EducationalVideo, SpecialistPost } from '@/types/models';
 import {
@@ -231,6 +232,8 @@ export default function AdminDashboardPage() {
         </div>
 
         <AdminNav />
+
+        <IntegrationsPanel />
 
         {!aiActive && (
           <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
