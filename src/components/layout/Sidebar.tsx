@@ -13,7 +13,7 @@ import {
   Award,
   PlusCircle
 } from 'lucide-react';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
 
 export default function Sidebar() {
   const pathname = usePathname();

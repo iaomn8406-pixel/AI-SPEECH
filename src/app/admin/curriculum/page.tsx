@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
+import AdminNav from '@/components/admin/AdminNav';
+import SessionBuilder from '@/components/admin/SessionBuilder';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import { PREBUILT_SPECIALIZATIONS, PREBUILT_LEARNING_PATHS } from '@/lib/demo/prebuilt-curriculum';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { Session, SpecializationSlug } from '@/types/models';
 import { 
   Layers, 
@@ -48,13 +50,14 @@ export default function AdminCurriculumPage() {
           targetSkill: genSkill || 'نطق وتسمية الأشياء',
           age: genAge,
           childName: genTarget || 'البطل الصغير',
+          isPublic: true,
         }),
       });
 
       if (res.ok) {
         const data = await res.json();
         if (data.session) {
-          DemoStore.addGeneratedSession(data.session);
+          DemoStore.rememberGeneratedSession(data.session);
           setSessions(DemoStore.getSessions());
           setShowGenModal(false);
           setGenSkill('');
@@ -74,7 +77,8 @@ export default function AdminCurriculumPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        
+        <AdminNav />
+
         {/* Header */}
         <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
@@ -93,7 +97,7 @@ export default function AdminCurriculumPage() {
             className="px-5 py-3 bg-gradient-to-r from-indigo-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
           >
             <Bot className="w-4 h-4 text-yellow-300" />
-            <span>توليد جلسة جديدة بـ AI</span>
+            <span>بناء جلسة بالذكاء الاصطناعي</span>
           </button>
         </div>
 
@@ -169,87 +173,14 @@ export default function AdminCurriculumPage() {
 
         {/* AI Session Generation Modal */}
         {showGenModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-indigo-100 space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <h3 className="font-black text-lg text-gray-900 flex items-center gap-2">
-                  <Bot className="w-5 h-5 text-indigo-600" />
-                  <span>توليد جلسة جديدة بالذكاء الاصطناعي</span>
-                </h3>
-                <button onClick={() => setShowGenModal(false)} className="text-gray-400 hover:text-gray-600 font-bold">
-                  ✕
-                </button>
-              </div>
-
-              <form onSubmit={handleGenerateSession} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">المهارة المستهدفة في الجلسة</label>
-                  <input
-                    type="text"
-                    required
-                    value={genSkill}
-                    onChange={(e) => setGenSkill(e.target.value)}
-                    placeholder="مثال: نطق حرف الكاف، تمييز الفواكه، جملة من كلمتين..."
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-hidden focus:border-indigo-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">العمر المستهدف (سنوات)</label>
-                    <input
-                      type="number"
-                      min="2"
-                      max="12"
-                      value={genAge}
-                      onChange={(e) => setGenAge(Number(e.target.value))}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-hidden"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">اسم الطفل (اختياري للتخصيص)</label>
-                    <input
-                      type="text"
-                      value={genTarget}
-                      onChange={(e) => setGenTarget(e.target.value)}
-                      placeholder="البطل..."
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm text-gray-900 focus:outline-hidden"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-2 flex items-center gap-2">
-                  <button
-                    type="submit"
-                    disabled={isGenerating || !genSkill.trim()}
-                    className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {isGenerating ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>جاري بناء وصياغة الجلسة...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4 text-yellow-300" />
-                        <span>توليد وإضافة الجلسة فوراً</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowGenModal(false)}
-                    className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl"
-                  >
-                    إلغاء
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <SessionBuilder
+            onClose={() => setShowGenModal(false)}
+            onSaved={(sess) => {
+              setSelectedSpec(sess.specialization_slug);
+              setSessions(DemoStore.getSessions());
+            }}
+          />
         )}
-
       </main>
 
       <Footer />

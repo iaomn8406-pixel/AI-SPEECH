@@ -6,7 +6,10 @@ import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
 import MascotAvatar from '@/components/child/MascotAvatar';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
+import { useStoreVersion } from '@/lib/store/use-store';
+import NoChildState from '@/components/parent/NoChildState';
+import GenerateSessionCard from '@/components/parent/GenerateSessionCard';
 import { Child, SessionResult, ChildGoal, Session } from '@/types/models';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import { 
@@ -30,6 +33,8 @@ export default function ParentDashboardPage() {
   const [goals, setGoals] = useState<ChildGoal[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
 
+  const { ready, version } = useStoreVersion();
+
   useEffect(() => {
     const child = DemoStore.getActiveChild();
     setActiveChild(child);
@@ -50,14 +55,15 @@ export default function ParentDashboardPage() {
       window.removeEventListener('child-changed', handleUpdate);
       window.removeEventListener('session-completed', handleUpdate);
     };
-  }, []);
+  }, [version]);
 
-  if (!activeChild) return null;
+  if (!ready) return null;
+  if (!activeChild) return DemoStore.getActiveChild() ? null : <NoChildState />;
 
   const totalMinutes = results.reduce((acc, r) => acc + Math.round(r.duration_seconds / 60), 0);
   const avgAccuracy = results.length > 0
     ? Math.round(results.reduce((acc, r) => acc + r.accuracy_percentage, 0) / results.length)
-    : 90;
+    : 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -66,7 +72,7 @@ export default function ParentDashboardPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
         <Sidebar />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-x-hidden">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-x-hidden">
           
           {/* Welcome & Child Hero Card */}
           <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
@@ -149,6 +155,8 @@ export default function ParentDashboardPage() {
             </div>
           </div>
 
+          <GenerateSessionCard child={activeChild} />
+
           {/* Recommended Sessions for Child */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -217,12 +225,21 @@ export default function ParentDashboardPage() {
                   <Target className="w-5 h-5 text-indigo-600" />
                   <span>الأهداف التأهيلية الحالية</span>
                 </h3>
-                <span className="text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full font-bold">
-                  معتمدة من الأخصائي ✓
-                </span>
+                {activeChild.specialist_id && (
+                  <span className="text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full font-bold">
+                    يتابعها الأخصائي ✓
+                  </span>
+                )}
               </div>
 
               <div className="space-y-3">
+                {goals.length === 0 && (
+                  <p className="text-xs text-gray-500 bg-slate-50 rounded-2xl p-4 leading-relaxed">
+                    {activeChild.specialist_id
+                      ? 'لم يضف الأخصائي أهدافاً بعد. ستظهر هنا فور إضافتها.'
+                      : 'اربط حسابك بأخصائي من الإعدادات ليضع أهدافاً علاجية لطفلك ويتابع تقدمه.'}
+                  </p>
+                )}
                 {goals.map((g) => (
                   <div key={g.id} className="p-3.5 rounded-2xl bg-slate-50 border border-gray-100 space-y-2">
                     <div className="flex items-center justify-between text-xs">

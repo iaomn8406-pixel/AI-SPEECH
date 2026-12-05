@@ -5,7 +5,9 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import BrandLogo from '@/components/common/BrandLogo';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore } from '@/lib/store/app-store';
+import { createClient } from '@/lib/supabase/client';
+import { translateAuthError } from '@/lib/auth-errors';
 import { 
   Sparkles, 
   Mail, 
@@ -25,6 +27,7 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<'parent' | 'specialist'>('parent');
   
   // Parent registration mode: with specialist invitation code, or independent family
@@ -39,90 +42,131 @@ export default function RegisterPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const [emailSent, setEmailSent] = useState(false);
+  const promoTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // رابط دعوة الأخصائي: /register?code=DR-XXXX-1234
+  React.useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('code');
+    if (code) {
+      setRole('parent');
+      setParentRegMode('with_code');
+      handlePromoChange(code.toUpperCase());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handlePromoChange = (val: string) => {
     setPromoCode(val);
     setErrorMsg('');
-    if (val.trim().length >= 4) {
-      const res = DemoStore.verifyPromoCode(val);
-      if (res.valid && res.specialist) {
-        setPromoVerified({ valid: true, specialistName: res.specialist.full_name });
-      } else {
-        setPromoVerified({ valid: false });
-      }
-    } else {
+    if (promoTimer.current) clearTimeout(promoTimer.current);
+    if (val.trim().length < 4) {
       setPromoVerified(null);
+      return;
     }
+    promoTimer.current = setTimeout(async () => {
+      const name = await AppStore.checkPromoCode(val);
+      setPromoVerified(name ? { valid: true, specialistName: name } : { valid: false });
+    }, 400);
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMsg('');
+    const supabase = createClient();
+    if (!supabase) {
+      setErrorMsg('قاعدة البيانات غير مربوطة بعد. راجع إعداد متغيرات Supabase.');
+      return;
+    }
+    if (fullName.trim().length < 3) {
+      setErrorMsg('اكتب الاسم بالكامل.');
+      return;
+    }
+    if (password.length < 8 || !/[0-9]/.test(password) || !/[^0-9]/.test(password)) {
+      setErrorMsg('كلمة المرور لازم تكون 8 أحرف على الأقل وفيها حروف وأرقام.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg('كلمتا المرور غير متطابقتين.');
+      return;
+    }
 
-    // If parent chose 'with_code', check code validity
+    setIsLoading(true);
+    let linkedCode = '';
     if (role === 'parent' && parentRegMode === 'with_code') {
-      const res = DemoStore.verifyPromoCode(promoCode);
-      if (!res.valid) {
-        setErrorMsg('كود الدعوة غير صحيح! يرجى إدخال كود صالح من طبيبك (مثال: DR-AML-2026) أو النقر على "تسجيل فردي مستقل بدون طبيب" بالأسفل.');
+      const name = await AppStore.checkPromoCode(promoCode);
+      if (!name) {
+        setErrorMsg('كود الأخصائي غير صحيح. تأكد منه أو اختر "تسجيل فردي مستقل".');
         setIsLoading(false);
         return;
       }
+      linkedCode = promoCode.trim().toUpperCase();
     }
 
-    const newId = `acc-${Date.now()}`;
-    const generatedPromo = role === 'specialist' 
-      ? `DR-${fullName.split(' ')[0]?.toUpperCase() || 'SPEC'}-${Math.floor(1000 + Math.random() * 9000)}` 
-      : undefined;
-
-    DemoStore.addRegisteredAccount({
-      id: newId,
-      email: email.trim(),
-      full_name: fullName.trim(),
-      role,
-      registration_type: role === 'parent' ? (parentRegMode === 'with_code' ? 'with_specialist' : 'independent') : undefined,
-      promo_code: role === 'specialist' ? generatedPromo : (parentRegMode === 'with_code' ? promoCode.trim().toUpperCase() : undefined),
-      specialization: role === 'specialist' ? specialization : undefined,
-      clinic_name: role === 'specialist' ? clinicName : undefined,
-      linked_specialist_name: promoVerified?.specialistName,
-      is_online: true,
-      last_active_at: new Date().toISOString(),
-      created_at: new Date().toISOString(),
-      journey_summary: role === 'parent' 
-        ? (parentRegMode === 'with_code' ? `حساب ولي أمر مرتبط بالعيادة (${promoVerified?.specialistName || 'الأخصائي'}).` : 'حساب ولي أمر مستقل (تدريب وتأهيل منزلي).')
-        : `أخصائي معتمد كود الدعوة الخاص به: ${generatedPromo}`,
+    const cleanEmail = email.trim().toLowerCase();
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${role === 'specialist' ? '/specialist' : '/parent'}`,
+        data: {
+          full_name: fullName.trim(),
+          role,
+          promo_code: linkedCode || undefined,
+          specialization: role === 'specialist' ? specialization.trim() : undefined,
+          clinic_name: role === 'specialist' ? clinicName.trim() : undefined,
+          latin_name: cleanEmail.split('@')[0],
+        },
+      },
     });
 
-    // If parent with a specialist code, link active child
-    if (role === 'parent' && parentRegMode === 'with_code') {
-      DemoStore.addChild({
-        parent_id: newId,
-        name: `طفل ${fullName.split(' ')[0]}`,
-        avatar: '🦁',
-        date_of_birth: '2021-01-01',
-        gender: 'male',
-        primary_language: 'العربية',
-        dialect: 'اللهجة المصرية',
-        primary_issue: 'تأخر كلام ومتابعة مع الأخصائي',
-        additional_issues: [],
-        description: 'تم تسجيل الطفل وربطه بالأخصائي عبر كود الدعوة.',
-        speech_level: 2,
-        comprehension_level: 3,
-        communication_level: 2,
-        pronunciation_level: 2,
-        reading_level: 1,
-        writing_level: 1,
-        social_level: 3,
-        specialist_name: promoVerified?.specialistName,
-        specialist_code: promoCode.trim().toUpperCase(),
-        registration_mode: 'specialist_linked',
-      });
+    if (error) {
+      setErrorMsg(translateAuthError(error.message));
+      setIsLoading(false);
+      return;
     }
 
-    DemoStore.login(email || 'user@aispeech.com', role);
-    setTimeout(() => {
-      window.location.href = role === 'parent' ? '/parent' : '/specialist';
-    }, 400);
+    // Supabase بيرجع user بدون identities لو الإيميل مسجل قبل كده
+    if (data.user && data.user.identities && data.user.identities.length === 0) {
+      setErrorMsg('هذا البريد مسجل بالفعل. سجّل الدخول أو استعد كلمة المرور.');
+      setIsLoading(false);
+      return;
+    }
+
+    if (data.session) {
+      await AppStore.hydrate(true);
+      window.location.href = role === 'parent' ? '/parent/children/new?welcome=1' : '/specialist';
+      return;
+    }
+
+    setIsLoading(false);
+    setEmailSent(true);
   };
+
+  if (emailSent) {
+    return (
+      <div className="min-h-screen flex flex-col bg-slate-50">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-xl text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <Mail className="w-7 h-7" />
+            </div>
+            <h1 className="text-xl font-black text-gray-900">تأكيد البريد الإلكتروني</h1>
+            <p className="text-sm text-gray-600 leading-relaxed">
+              أرسلنا رسالة تأكيد إلى <span dir="ltr" className="font-bold">{email}</span>. افتح الرسالة واضغط على رابط التفعيل،
+              ثم سجّل الدخول. (لو مش لاقيها شوف مجلد Spam)
+            </p>
+            <a href="/login" className="inline-block px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">
+              الذهاب لتسجيل الدخول
+            </a>
+          </div>
+        </main>
+        <Footer />
+        <MobileNav />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -191,7 +235,7 @@ export default function RegisterPage() {
                       required
                       value={promoCode}
                       onChange={(e) => handlePromoChange(e.target.value)}
-                      placeholder="أدخل كود طبيبك (مثال: DR-AML-2026)"
+                      placeholder="أدخل كود الأخصائي (مثال: DR-AMAL-1234)"
                       className="w-full px-3.5 py-2.5 bg-white border border-indigo-200 rounded-xl text-xs sm:text-sm font-mono text-gray-900 uppercase focus:outline-hidden focus:border-indigo-600"
                     />
 
@@ -313,6 +357,8 @@ export default function RegisterPage() {
                 <input
                   type="email"
                   required
+                  dir="ltr"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
@@ -328,6 +374,8 @@ export default function RegisterPage() {
                 <input
                   type="password"
                   required
+                  dir="ltr"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -336,10 +384,28 @@ export default function RegisterPage() {
               </div>
             </div>
 
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">تأكيد كلمة المرور</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-gray-400 absolute right-3.5 top-3.5" />
+                <input
+                  type="password"
+                  required
+                  dir="ltr"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900 text-right"
+                />
+              </div>
+              <p className="text-[10px] text-gray-400 mt-1">8 أحرف على الأقل وتحتوي على حروف وأرقام.</p>
+            </div>
+
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-black text-sm rounded-xl shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white font-black text-sm rounded-xl shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <span>{isLoading ? 'جاري إنشاء الحساب...' : 'إنشاء الحساب والبدء فوراً'}</span>
               <ArrowLeft className="w-4 h-4" />

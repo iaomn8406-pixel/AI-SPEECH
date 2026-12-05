@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { PREBUILT_SPECIALIZATIONS } from '@/lib/demo/prebuilt-curriculum';
 import { Session, SpecializationSlug } from '@/types/models';
 import { 

@@ -1,66 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AIProviderFactory } from '@/lib/ai/providers/factory';
+import { isSafeBaseUrl } from '@/lib/ai/server-config';
+import { requireUser } from '@/lib/api/guard';
 
 export async function POST(req: NextRequest) {
+  const ctx = await requireUser(['admin']);
+  if (ctx instanceof NextResponse) return ctx;
+
+  const { provider, apiKey, baseUrl } = await req.json().catch(() => ({}));
+  if (!provider || typeof apiKey !== 'string' || !apiKey.trim()) {
+    return NextResponse.json({ success: false, message: 'المزود ومفتاح API مطلوبان' }, { status: 400 });
+  }
+
   try {
-    const body = await req.json();
-    const { provider, apiKey, baseUrl } = body;
-
-    if (!provider || !apiKey) {
-      return NextResponse.json({ success: false, message: 'المزود ومفتاح API مطلوبان' }, { status: 400 });
-    }
-
     if (provider === 'custom') {
-      const targetBase = baseUrl ? baseUrl.replace(/\/+$/, '') : 'https://api.openai.com/v1';
-      try {
-        const testRes = await fetch(`${targetBase}/models`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${apiKey}`,
-          },
-        });
-        if (testRes.ok) {
-          return NextResponse.json({
-            success: true,
-            message: 'تم الاتصال بالمزود المخصص بنجاح والتحقق من صحة المفتاح والـ Endpoint!',
-          });
-        } else {
-          return NextResponse.json({
-            success: false,
-            message: `استجاب السيرفر برمز (${testRes.status})، يرجى التأكد من المفتاح وصلاحيات الرابط.`,
-          });
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'خطأ في الاتصال';
-        return NextResponse.json({
-          success: false,
-          message: `تعذر الوصول لرابط الـ API المخصص: ${msg}`,
-        });
+      const target = String(baseUrl || '').replace(/\/+$/, '');
+      if (!isSafeBaseUrl(target)) {
+        return NextResponse.json({ success: false, message: 'رابط الـ API لازم يكون https ولعنوان عام.' }, { status: 400 });
       }
+      const res = await fetch(`${target}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, redirect: 'error' });
+      return NextResponse.json(
+        res.ok
+          ? { success: true, message: 'تم الاتصال بالمزود المخصص بنجاح!' }
+          : { success: false, message: `استجاب السيرفر برمز (${res.status})، تأكد من المفتاح والرابط.` }
+      );
     }
 
     if (provider === 'anthropic') {
-      if (apiKey.startsWith('sk-ant-') && apiKey.length > 20) {
-        return NextResponse.json({
-          success: true,
-          message: 'مفتاح Anthropic Claude صالح ومتطابق مع المعايير السريرية!',
-        });
-      }
-      return NextResponse.json({
-        success: false,
-        message: 'مفتاح Anthropic غير صحيح؛ يجب أن يبدأ بـ sk-ant- وطوله مناسب.',
+      const res = await fetch('https://api.anthropic.com/v1/models', {
+        headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       });
+      return NextResponse.json(
+        res.ok ? { success: true, message: 'مفتاح Anthropic Claude صالح!' } : { success: false, message: `المفتاح مرفوض (${res.status}).` }
+      );
     }
 
     const adapter = AIProviderFactory.getAdapter(provider);
-    if (!adapter) {
-      return NextResponse.json({ success: false, message: 'المزود غير مدعوم حالياً' }, { status: 400 });
-    }
-
-    const result = await adapter.testConnection(apiKey);
-    return NextResponse.json(result);
+    if (!adapter) return NextResponse.json({ success: false, message: 'المزود غير مدعوم' }, { status: 400 });
+    return NextResponse.json(await adapter.testConnection(apiKey));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء فحص المفتاح';
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+    return NextResponse.json({ success: false, message: err instanceof Error ? err.message : 'خطأ غير متوقع' }, { status: 500 });
   }
 }

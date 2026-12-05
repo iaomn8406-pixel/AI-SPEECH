@@ -1,9 +1,10 @@
+import Link from 'next/link';
 import React from 'react';
 import { Sparkles, Heart, ShieldCheck, Mail, Phone } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 mt-auto pb-20 md:pb-8">
+    <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 mt-auto pb-24 lg:pb-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           
@@ -28,11 +29,11 @@ export default function Footer() {
           <div className="space-y-3">
             <h4 className="font-extrabold text-white text-sm">التخصصات التأهيلية</h4>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li><a href="/sessions" className="hover:text-indigo-400 transition-colors">تأخر الكلام ونمو اللغة</a></li>
-              <li><a href="/sessions" className="hover:text-indigo-400 transition-colors">مخارج الحروف وتصحيح اللدغات</a></li>
-              <li><a href="/sessions" className="hover:text-indigo-400 transition-colors">عسر القراءة وصعوبات التعلم</a></li>
-              <li><a href="/sessions" className="hover:text-indigo-400 transition-colors">مهارات التواصل الاجتماعي</a></li>
-              <li><a href="/sessions" className="hover:text-indigo-400 transition-colors">المهارات السلوكية والانفعالية</a></li>
+              <li><Link href="/sessions" className="hover:text-indigo-400 transition-colors">تأخر الكلام ونمو اللغة</Link></li>
+              <li><Link href="/sessions" className="hover:text-indigo-400 transition-colors">مخارج الحروف وتصحيح اللدغات</Link></li>
+              <li><Link href="/sessions" className="hover:text-indigo-400 transition-colors">عسر القراءة وصعوبات التعلم</Link></li>
+              <li><Link href="/sessions" className="hover:text-indigo-400 transition-colors">مهارات التواصل الاجتماعي</Link></li>
+              <li><Link href="/sessions" className="hover:text-indigo-400 transition-colors">المهارات السلوكية والانفعالية</Link></li>
             </ul>
           </div>
 
@@ -40,11 +41,12 @@ export default function Footer() {
           <div className="space-y-3">
             <h4 className="font-extrabold text-white text-sm">روابط الوصول السريع</h4>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li><a href="/parent" className="hover:text-indigo-400 transition-colors">لوحة ولي الأمر</a></li>
-              <li><a href="/parent/consultation" className="hover:text-indigo-400 transition-colors">الشات الاستشاري الذكي</a></li>
-              <li><a href="/specialist" className="hover:text-indigo-400 transition-colors">بوابة الأخصائيين</a></li>
-              <li><a href="/admin/ai-settings" className="hover:text-indigo-400 transition-colors">إعدادات مزودي AI</a></li>
-              <li><a href="/login" className="hover:text-indigo-400 transition-colors">تسجيل الدخول</a></li>
+              <li><Link href="/parent" className="hover:text-indigo-400 transition-colors">لوحة ولي الأمر</Link></li>
+              <li><Link href="/parent/consultation" className="hover:text-indigo-400 transition-colors">الشات الاستشاري الذكي</Link></li>
+              <li><Link href="/specialist" className="hover:text-indigo-400 transition-colors">بوابة الأخصائيين</Link></li>
+              <li><Link href="/pricing" className="hover:text-indigo-400 transition-colors">الباقات والأسعار</Link></li>
+              <li><Link href="/specialists" className="hover:text-indigo-400 transition-colors">دليل الأخصائيين</Link></li>
+              <li><Link href="/login" className="hover:text-indigo-400 transition-colors">تسجيل الدخول</Link></li>
             </ul>
           </div>
         </div>

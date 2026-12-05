@@ -1,75 +1,92 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { DemoStore } from '@/lib/demo/demo-store';
-import { Lock, Sparkles, User, ArrowLeft, ShieldAlert } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Database, ShieldAlert, Ban } from 'lucide-react';
+import { AppStore } from '@/lib/store/app-store';
+import { useStoreVersion } from '@/lib/store/use-store';
+import type { UserRole } from '@/types/models';
 
 interface AuthGuardProps {
   children: React.ReactNode;
+  roles?: UserRole[];
 }
 
-export default function AuthGuard({ children }: AuthGuardProps) {
-  const [isAuth, setIsAuth] = useState<boolean | null>(null);
+export function SetupRequired() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="max-w-lg w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-amber-200 text-center space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+          <Database className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-black text-gray-900">قاعدة البيانات غير مربوطة بعد</h2>
+        <p className="text-sm text-gray-600 leading-relaxed">
+          أضف متغيرات Supabase في ملف <code className="font-mono bg-gray-100 px-1 rounded">.env.local</code> (أو في Vercel) ثم شغّل ملف{' '}
+          <code className="font-mono bg-gray-100 px-1 rounded">supabase/schema.sql</code> مرة واحدة من SQL Editor.
+        </p>
+        <div dir="ltr" className="text-left text-xs bg-slate-900 text-emerald-300 rounded-xl p-3 font-mono overflow-x-auto">
+          NEXT_PUBLIC_SUPABASE_URL=...
+          <br />
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
+
+export default function AuthGuard({ children, roles }: AuthGuardProps) {
+  const { ready } = useStoreVersion();
+  const router = useRouter();
+  const profile = AppStore.getProfile();
+  const configured = AppStore.isConfigured();
 
   useEffect(() => {
-    const check = () => {
-      setIsAuth(DemoStore.isLoggedIn());
-    };
-    check();
+    if (ready && configured && !profile) {
+      const here = window.location.pathname + window.location.search;
+      router.replace(`/login?next=${encodeURIComponent(here)}`);
+    }
+  }, [ready, configured, profile, router]);
 
-    window.addEventListener('auth-changed', check);
-    return () => window.removeEventListener('auth-changed', check);
-  }, []);
+  if (!configured) return <SetupRequired />;
+  if (!ready || !profile) return <Spinner />;
 
-  // During initial mount
-  if (isAuth === null) {
+  if (profile.is_suspended) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-red-100 text-center space-y-3">
+          <Ban className="w-10 h-10 mx-auto text-red-500" />
+          <h2 className="text-xl font-black">تم إيقاف هذا الحساب</h2>
+          <p className="text-sm text-gray-600">تواصل مع إدارة المنصة لمعرفة التفاصيل.</p>
+          <button
+            type="button"
+            onClick={() => AppStore.logout().then(() => router.replace('/login'))}
+            className="px-4 py-2 rounded-xl bg-gray-100 font-bold text-sm"
+          >
+            تسجيل الخروج
+          </button>
+        </div>
       </div>
     );
   }
 
-  // If not authenticated, block access and present login prompt
-  if (!isAuth) {
+  if (roles && !roles.includes(profile.role) && profile.role !== 'admin') {
+    const home = profile.role === 'specialist' ? '/specialist' : '/parent';
     return (
-      <div className="min-h-screen bg-gradient-to-b from-indigo-50/80 via-white to-purple-50/50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-indigo-100 text-center space-y-6 animate-fade-in">
-          
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
-            <Lock className="w-8 h-8 text-yellow-300" />
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="text-xl sm:text-2xl font-black text-gray-900">
-              تسجيل الدخول مطلوب للمتابعة
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-              لحماية خصوصية بيانات الأطفال وسجلات التخاطب والجلسات، يلزم تسجيل الدخول أو إنشاء حساب قبل بدء التدريب.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <a
-              href="/login"
-              className="w-full sm:flex-1 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs sm:text-sm rounded-xl transition-all shadow-md text-center"
-            >
-              تسجيل الدخول
-            </a>
-            <a
-              href="/register"
-              className="w-full sm:flex-1 py-3 border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold text-xs sm:text-sm rounded-xl transition-colors text-center"
-            >
-              إنشاء حساب جديد
-            </a>
-          </div>
-
-          <div className="pt-2 text-center">
-            <a href="/" className="text-xs text-gray-400 hover:text-gray-600 font-semibold inline-flex items-center gap-1">
-              <span>العودة للرئيسية</span>
-              <ArrowLeft className="w-3.5 h-3.5" />
-            </a>
-          </div>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-red-100 text-center space-y-4">
+          <ShieldAlert className="w-10 h-10 mx-auto text-red-500" />
+          <h2 className="text-xl font-black">هذه الصفحة غير متاحة لحسابك</h2>
+          <a href={home} className="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">
+            الذهاب للوحتي
+          </a>
         </div>
       </div>
     );

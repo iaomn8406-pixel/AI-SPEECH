@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { Mic, Volume2, CheckCircle2, RotateCcw, Sparkles, Award } from 'lucide-react';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { speakArabicText, normalizeArabicText, calculateArabicSimilarity } from '@/lib/ai/speech';
 import SpeechAudioButton from '@/components/common/SpeechAudioButton';
+import { MicListener, recordOneUtterance, blobToBase64, micErrorMessage } from '@/lib/voice/mic';
+import { unlockAudio } from '@/lib/voice/tts';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
 
 interface ReadingWord {
@@ -55,8 +57,7 @@ export default function InteractiveReadingTrainer() {
   };
 
   const handleStartReading = () => {
-    // Check if API key is active as instructed by user
-    if (!DemoStore.hasActiveApiKey()) {
+    if (!DemoStore.canUse('reading_trainer')) {
       setShowApiKeyModal(true);
       return;
     }
@@ -67,7 +68,38 @@ export default function InteractiveReadingTrainer() {
     }
 
     setIsListening(true);
-    setFeedbackMsg('أنا أستمع إليكِ الآن.. اقرئي الكلمة المحددة بصوت واضح!');
+    setFeedbackMsg(isFemale ? 'أنا بسمعك.. اقري الكلمة المحددة بصوت واضح!' : 'أنا بسمعك.. اقرا الكلمة المحددة بصوت واضح!');
+    unlockAudio();
+
+    // الأدق: الذكاء الاصطناعي يسمع الصوت نفسه ويحكم على القراءة
+    if (DemoStore.getAIStatus().audio && MicListener.isSupported()) {
+      const target = words[currentWordIdx]?.cleanText;
+      if (!target) return setIsListening(false);
+      recordOneUtterance({ timeoutMs: 7000 })
+        .promise.then(async ({ wav }) => {
+          if (!wav) {
+            setIsListening(false);
+            setFeedbackMsg(isFemale ? 'مسمعتش صوتك يا بطلة! قربي من المايك واقري تاني.' : 'مسمعتش صوتك يا بطل! قرب من المايك واقرا تاني.');
+            return;
+          }
+          setFeedbackMsg('بسمع قرايتك...');
+          const res = await fetch('/api/ai/pronunciation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audio: await blobToBase64(wav), target, childName: activeChild?.name, childId: activeChild?.id }),
+          });
+          const v = await res.json().catch(() => ({}));
+          setIsListening(false);
+          if (!res.ok) return setFeedbackMsg('⚠️ تعذر تحليل الصوت الآن، جرب تاني.');
+          if (!v.spoke) return setFeedbackMsg(isFemale ? 'مسمعتش صوتك يا بطلة، جربي تاني.' : 'مسمعتش صوتك يا بطل، جرب تاني.');
+          evaluateSpokenWord(v.heard || '', Boolean(v.correct));
+        })
+        .catch((err) => {
+          setIsListening(false);
+          setFeedbackMsg(`⚠️ ${micErrorMessage(err)}`);
+        });
+      return;
+    }
 
     // Speech Recognition
     const windowWithSpeech = window as unknown as {
@@ -117,12 +149,11 @@ export default function InteractiveReadingTrainer() {
     setFeedbackMsg('يرجى السماح بالوصول للميكروفون في المتصفح لبدء نطق الكلمة المحددة.');
   };
 
-  const evaluateSpokenWord = (spoken: string) => {
+  const evaluateSpokenWord = (spoken: string, aiVerdict?: boolean) => {
     const targetWord = words[currentWordIdx];
     if (!targetWord) return;
 
-    const similarity = calculateArabicSimilarity(spoken, targetWord.cleanText);
-    const isCorrect = similarity >= 70;
+    const isCorrect = aiVerdict ?? calculateArabicSimilarity(spoken, targetWord.cleanText) >= 70;
 
     const updated = [...words];
 
@@ -255,7 +286,8 @@ export default function InteractiveReadingTrainer() {
       <ApiKeyNoticeModal
         isOpen={showApiKeyModal}
         onClose={() => setShowApiKeyModal(false)}
-        featureName="تحليل القراءة الصوتي الفوري"
+        featureName="مدرب القراءة المضيء"
+        featureKey="reading_trainer"
       />
     </div>
   );

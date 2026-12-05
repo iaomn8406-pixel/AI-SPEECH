@@ -139,7 +139,7 @@ ${catalogList}
   /**
    * Smart clinical fallback engine when AI key is not supplied
    */
-  private static generateSimulatedConsultation(
+  static generateSimulatedConsultation(
     child: Child,
     userMessage: string,
     sessions: Session[]

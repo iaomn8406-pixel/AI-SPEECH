@@ -2,9 +2,7 @@
 
 import React, { useState } from 'react';
 import { Volume2, Loader2 } from 'lucide-react';
-import { speakArabicText } from '@/lib/ai/speech';
-import { DemoStore } from '@/lib/demo/demo-store';
-import ApiKeyNoticeModal from './ApiKeyNoticeModal';
+import { speak, stopSpeaking, unlockAudio } from '@/lib/voice/tts';
 
 interface SpeechAudioButtonProps {
   text: string;
@@ -20,30 +18,20 @@ export default function SpeechAudioButton({
   title = 'استمع بصوت المعلمة',
 }: SpeechAudioButtonProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
 
-    // Check if API key is active
-    if (!DemoStore.hasActiveApiKey()) {
-      setShowApiKeyModal(true);
-      return;
-    }
-
     if (isPlaying) {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeaking();
       setIsPlaying(false);
       return;
     }
 
+    unlockAudio();
     setIsPlaying(true);
-    speakArabicText(text, {
-      pitch: 1.25, // Sweet friendly female pitch for kids
-      rate: 0.85,
+    speak(text, {
       onEnd: () => setIsPlaying(false),
       onStart: () => setIsPlaying(true),
     });
@@ -75,12 +63,6 @@ export default function SpeechAudioButton({
       >
         <Volume2 className={iconSizes} />
       </button>
-
-      <ApiKeyNoticeModal
-        isOpen={showApiKeyModal}
-        onClose={() => setShowApiKeyModal(false)}
-        featureName="الاستماع الصوتي الذكي"
-      />
     </>
   );
 }

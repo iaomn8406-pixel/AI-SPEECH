@@ -87,10 +87,20 @@ export default function ActivityRenderer({
 
         {/* Large Visual Cue & Prompt Target */}
         <div className="my-3 sm:my-5 flex flex-col items-center">
-          {activity.visual_cue && (
-            <div className="w-32 h-32 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-tr from-indigo-50 via-purple-50 to-pink-50 border-4 border-indigo-100 shadow-inner flex items-center justify-center text-6xl sm:text-8xl mb-3 select-none hover:scale-105 transition-transform">
-              {activity.visual_cue}
-            </div>
+          {activity.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={activity.image_url}
+              src={activity.image_url}
+              alt={activity.prompt_content}
+              className="w-44 h-44 sm:w-60 sm:h-60 object-cover rounded-3xl border-4 border-indigo-100 shadow-lg mb-3 select-none animate-pop-in"
+            />
+          ) : (
+            activity.visual_cue && (
+              <div className="w-32 h-32 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-tr from-indigo-50 via-purple-50 to-pink-50 border-4 border-indigo-100 shadow-inner flex items-center justify-center text-6xl sm:text-8xl mb-3 select-none hover:scale-105 transition-transform animate-pop-in">
+                {activity.visual_cue}
+              </div>
+            )
           )}
 
           {/* Spoken Audio Button */}

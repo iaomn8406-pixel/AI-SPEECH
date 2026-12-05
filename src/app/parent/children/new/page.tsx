@@ -5,13 +5,13 @@ import Navbar from '@/components/layout/Navbar';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { Sparkles, ArrowRight, Save, UserPlus } from 'lucide-react';
 
 export default function NewChildPage() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🦁');
-  const [dateOfBirth, setDateOfBirth] = useState('2021-01-01');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [dialect, setDialect] = useState('اللهجة المصرية');
   const [primaryIssue, setPrimaryIssue] = useState('');
@@ -20,15 +20,18 @@ export default function NewChildPage() {
   const [pronunciationLevel, setPronunciationLevel] = useState(2);
   const [comprehensionLevel, setComprehensionLevel] = useState(3);
   const [isSaved, setIsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const avatars = ['🦁', '🌸', '🐻', '🚀', '🐬', '⭐', '🦊', '🎨'];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !primaryIssue.trim()) return;
-
-    DemoStore.addChild({
-      parent_id: 'parent-1',
+    if (!name.trim() || !primaryIssue.trim() || saving) return;
+    setError('');
+    setSaving(true);
+    try {
+    await DemoStore.addChild({
       name: name.trim(),
       avatar,
       date_of_birth: dateOfBirth,
@@ -46,13 +49,17 @@ export default function NewChildPage() {
       writing_level: 1,
       social_level: 3,
       parent_notes: parentNotes,
-      is_demo: false,
     });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ الملف');
+      setSaving(false);
+      return;
+    }
 
     setIsSaved(true);
     setTimeout(() => {
       window.location.href = '/parent';
-    }, 1200);
+    }, 900);
   };
 
   return (
@@ -62,7 +69,7 @@ export default function NewChildPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
         <Sidebar />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-3xl">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 max-w-3xl">
           
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 flex items-center gap-3">
@@ -74,7 +81,16 @@ export default function NewChildPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm space-y-6">
+          {error && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span>{error}</span>
+              {error.includes('باقتك') && (
+                <a href="/pricing" className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs text-center">ترقية الباقة</a>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-5 sm:p-8 border border-gray-200 shadow-sm space-y-6">
             
             {/* Avatar Selector */}
             <div>
@@ -116,6 +132,7 @@ export default function NewChildPage() {
                 <input
                   type="date"
                   required
+                  max={new Date().toISOString().slice(0, 10)}
                   value={dateOfBirth}
                   onChange={(e) => setDateOfBirth(e.target.value)}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900"
@@ -218,11 +235,11 @@ export default function NewChildPage() {
             <div className="flex items-center gap-3 pt-4 border-t border-gray-100">
               <button
                 type="submit"
-                disabled={isSaved}
-                className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-sm rounded-xl shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSaved || saving}
+                className="flex-1 disabled:opacity-60 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold text-sm rounded-xl shadow-md hover:brightness-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                <span>{isSaved ? 'تم الحفظ بنجاح! جاري التوجيه...' : 'حفظ وإنشاء ملف الطفل'}</span>
+                <span>{isSaved ? 'تم الحفظ بنجاح! جاري التوجيه...' : saving ? 'جاري الحفظ...' : 'حفظ وإنشاء ملف الطفل'}</span>
               </button>
 
               <a

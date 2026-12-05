@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeChildSpeech } from '@/lib/ai/speech';
+import { requireUser } from '@/lib/api/guard';
 
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const { spokenText, targetText } = body;
-
-    if (!spokenText || !targetText) {
-      return NextResponse.json({ error: 'النص المنطوق والنص المستهدف مطلوبان' }, { status: 400 });
-    }
-
-    const result = analyzeChildSpeech(spokenText, targetText);
-    return NextResponse.json(result);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'فشل تحليل النطق';
-    return NextResponse.json({ error: msg }, { status: 500 });
+  const ctx = await requireUser();
+  if (ctx instanceof NextResponse) return ctx;
+  const { spokenText, targetText } = await req.json().catch(() => ({}));
+  if (typeof spokenText !== 'string' || typeof targetText !== 'string' || !spokenText || !targetText) {
+    return NextResponse.json({ error: 'النص المنطوق والنص المستهدف مطلوبان' }, { status: 400 });
   }
+  return NextResponse.json(analyzeChildSpeech(spokenText.slice(0, 500), targetText.slice(0, 500)));
 }

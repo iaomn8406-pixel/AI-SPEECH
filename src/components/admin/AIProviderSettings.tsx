@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import { AIProviderConfig, AIModelInfo, TaskModelMapping } from '@/types/models';
 import { MODEL_RECOMMENDATIONS } from '@/lib/ai/providers/recommendations';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore } from '@/lib/store/app-store';
+import VoiceSettings from './VoiceSettings';
 
 export default function AIProviderSettings() {
   const [providers, setProviders] = useState<AIProviderConfig[]>([]);
@@ -30,6 +31,15 @@ export default function AIProviderSettings() {
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [mainModel, setMainModel] = useState('gemini-2.5-flash');
+  const [usage, setUsage] = useState<{ calls: number; tokens: number } | null>(null);
+  const [serverStatus, setServerStatus] = useState<{
+    serviceRoleConfigured: boolean;
+    stored: Record<string, { masked: string; base_url: string | null; model: string | null }>;
+    env: Record<string, boolean>;
+    active: { provider: string; model: string; source: 'dashboard' | 'env' } | null;
+  } | null>(null);
   
   // Custom Provider State
   const [customBaseUrl, setCustomBaseUrl] = useState('https://api.deepseek.com/v1');
@@ -39,34 +49,31 @@ export default function AIProviderSettings() {
     testing: false,
   });
 
-  // Task Mappings
-  const [taskMappings, setTaskMappings] = useState<Record<string, { model: string; useMainKey: boolean }>>({
-    main_agent: { model: 'gemini-2.0-flash', useMainKey: true },
-    text_chat: { model: 'gemini-1.5-pro', useMainKey: true },
-    speech_recognition: { model: 'whisper-1', useMainKey: true },
-    text_to_speech: { model: 'tts-1', useMainKey: true },
-    realtime_voice: { model: 'gemini-2.0-flash', useMainKey: true },
-    image_generation: { model: 'dall-e-3', useMainKey: true },
-    image_understanding: { model: 'gemini-1.5-flash', useMainKey: true },
-  });
+
 
   useEffect(() => {
     fetchModelsAndProviders();
-    const existingKey = DemoStore.getCustomApiKey();
-    if (existingKey) {
-      setApiKeyInput(existingKey);
-    }
-    const customConfig = DemoStore.getCustomProviderConfig();
-    if (customConfig?.baseUrl) {
-      setCustomBaseUrl(customConfig.baseUrl);
-    }
-    if (customConfig?.modelName) {
-      setCustomModelName(customConfig.modelName);
-    }
-    if (customConfig?.provider && (['gemini', 'openai', 'anthropic', 'custom'] as const).includes(customConfig.provider as any)) {
-      setSelectedProvider(customConfig.provider as any);
-    }
+    loadServerStatus();
   }, []);
+
+  const loadServerStatus = async () => {
+    AppStore.supabase?.rpc('admin_stats').then(({ data }) => {
+      if (data) setUsage({ calls: Number(data.ai_calls_today) || 0, tokens: Number(data.ai_tokens_month) || 0 });
+    });
+    try {
+      const res = await fetch('/api/admin/ai-config');
+      if (!res.ok) return;
+      const data = await res.json();
+      setServerStatus(data);
+      if (data.active?.provider) setSelectedProvider(data.active.provider);
+      if (data.active?.model) setMainModel(data.active.model);
+      const custom = data.stored?.custom;
+      if (custom?.base_url) setCustomBaseUrl(custom.base_url);
+      if (custom?.model) setCustomModelName(custom.model);
+    } catch {
+      // ignore
+    }
+  };
 
   const fetchModelsAndProviders = async () => {
     try {
@@ -119,17 +126,29 @@ export default function AIProviderSettings() {
     }
   };
 
-  const handleSaveToPlatform = () => {
-    if (!apiKeyInput.trim()) return;
-    DemoStore.setCustomApiKey(apiKeyInput.trim());
-    DemoStore.setCustomProviderConfig({
-      provider: selectedProvider,
-      baseUrl: customBaseUrl,
-      modelName: customModelName,
-      apiKey: apiKeyInput.trim(),
+  // المفتاح بيتحفظ على السيرفر (جدول ai_secrets المقفول) — عمره ما بيرجع للمتصفح تاني
+  const handleSaveToPlatform = async (removeKey = false) => {
+    setSaveError('');
+    const res = await fetch('/api/admin/ai-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: selectedProvider,
+        apiKey: removeKey ? '' : apiKeyInput.trim(),
+        removeKey,
+        model: selectedProvider === 'custom' ? customModelName : mainModel,
+        baseUrl: selectedProvider === 'custom' ? customBaseUrl : '',
+      }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSaveError(data.error || 'تعذر الحفظ');
+      return;
+    }
+    setApiKeyInput('');
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
+    loadServerStatus();
   };
 
   return (
@@ -151,8 +170,11 @@ export default function AIProviderSettings() {
         <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/10 shrink-0">
           <Coins className="w-8 h-8 text-amber-400" />
           <div>
-            <p className="text-[11px] text-gray-300">الاستهلاك التقديري هذا الشهر</p>
-            <p className="text-xl font-black text-white">$0.00 <span className="text-xs font-normal text-emerald-400">(وضع التجربة المجاني)</span></p>
+            <p className="text-[11px] text-gray-300">التوكنز المستهلكة هذا الشهر</p>
+            <p className="text-xl font-black text-white">
+              {usage ? usage.tokens.toLocaleString('en-US') : '—'}{' '}
+              <span className="text-xs font-normal text-emerald-400">({usage?.calls ?? 0} استدعاء اليوم)</span>
+            </p>
           </div>
         </div>
       </div>
@@ -189,9 +211,9 @@ export default function AIProviderSettings() {
                   <span className={`w-2.5 h-2.5 rounded-full ${isSelected || pConfig?.has_api_key ? 'bg-emerald-500' : 'bg-gray-300'}`} />
                 </div>
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  {prov === 'gemini' && 'يدعم Gemini 2.0 Flash، Realtime Voice، واللغة العربية الفصحى والمصرية.'}
+                  {prov === 'gemini' && 'مجاني للبداية، ممتاز في العربية الفصحى والمصرية (Gemini 2.5 Flash).'}
                   {prov === 'openai' && 'يدعم GPT-4o، Whisper للتعرف على الصوت، و TTS.'}
-                  {prov === 'anthropic' && 'يدعم Claude 3.5 Sonnet للاستدلال السريري العميق.'}
+                  {prov === 'anthropic' && 'عائلة Claude للاستدلال السريري العميق وجودة كتابة عربية عالية.'}
                   {prov === 'custom' && 'ربط أي سيرفر أو مزود متوافق مع OpenAI مثل DeepSeek، Groq، أو OpenRouter.'}
                 </p>
               </button>
@@ -239,8 +261,47 @@ export default function AIProviderSettings() {
           </div>
         )}
 
+        {/* Server status */}
+        {serverStatus && (
+          <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className={`p-3 rounded-2xl border ${serverStatus.active ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+              <p className="font-black">{serverStatus.active ? 'الذكاء الاصطناعي مفعّل لكل المستخدمين ✓' : 'لا يوجد مفتاح AI مفعّل'}</p>
+              {serverStatus.active && (
+                <p className="mt-1">
+                  المزود: <b>{serverStatus.active.provider}</b> • الموديل: <b dir="ltr">{serverStatus.active.model}</b> • المصدر:{' '}
+                  {serverStatus.active.source === 'env' ? 'متغيرات البيئة' : 'لوحة التحكم'}
+                </p>
+              )}
+            </div>
+            <div className="p-3 rounded-2xl border bg-slate-50 border-slate-200 text-slate-700 space-y-1">
+              <p className="font-black">المفاتيح المحفوظة</p>
+              {(['gemini', 'openai', 'anthropic', 'custom'] as const).map((p) => (
+                <p key={p} dir="ltr" className="text-right">
+                  {p}: {serverStatus.stored[p]?.masked || (serverStatus.env[p] ? 'من متغيرات البيئة' : '—')}
+                </p>
+              ))}
+              {!serverStatus.serviceRoleConfigured && (
+                <p className="text-amber-700 font-bold">لحفظ المفاتيح من هنا أضف SUPABASE_SERVICE_ROLE_KEY في متغيرات البيئة.</p>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Input & Test Controls */}
         <div className="space-y-4 max-w-2xl">
+          {selectedProvider !== 'custom' && (
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">الموديل الأساسي للمنصة (Model ID):</label>
+              <input
+                type="text"
+                dir="ltr"
+                value={mainModel}
+                onChange={(e) => setMainModel(e.target.value)}
+                placeholder={selectedProvider === 'gemini' ? 'gemini-2.5-flash' : selectedProvider === 'openai' ? 'gpt-4o-mini' : 'claude-haiku-5-5'}
+                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-900 focus:outline-hidden focus:border-indigo-500"
+              />
+            </div>
+          )}
           {selectedProvider === 'custom' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -310,13 +371,24 @@ export default function AIProviderSettings() {
             </button>
 
             <button
-              onClick={handleSaveToPlatform}
-              disabled={!apiKeyInput.trim()}
+              onClick={() => handleSaveToPlatform(false)}
               className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2 cursor-pointer transition-all"
             >
               <Save className="w-4 h-4" />
-              <span>حفظ وتفعيل المزود في المنصة فوراً</span>
+              <span>{apiKeyInput.trim() ? 'حفظ المفتاح وتفعيل المزود' : 'تفعيل المزود والموديل'}</span>
             </button>
+
+            {serverStatus?.stored[selectedProvider] && (
+              <button
+                type="button"
+                onClick={() => confirm('حذف المفتاح المحفوظ لهذا المزود؟') && handleSaveToPlatform(true)}
+                className="px-4 py-2.5 bg-rose-50 text-rose-700 text-xs font-bold rounded-xl"
+              >
+                حذف المفتاح المحفوظ
+              </button>
+            )}
+
+            {saveError && <span className="text-xs font-bold text-rose-600">{saveError}</span>}
 
             {savedSuccess && (
               <span className="text-xs font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 animate-fade-in">
@@ -327,7 +399,7 @@ export default function AIProviderSettings() {
           </div>
 
           <p className="text-[11px] text-gray-500">
-            🔒 يتم تشفير المفاتيح واستخدامها محلياً في المنصة أو عبر السيرفر.
+            🔒 المفتاح بيتحفظ على السيرفر في جدول مقفول تماماً ولا يظهر لأي مستخدم، ولا يرجع للمتصفح بعد الحفظ.
           </p>
 
           {testStatus.result && (
@@ -399,70 +471,8 @@ export default function AIProviderSettings() {
         </div>
       </div>
 
-      {/* 3. Task Assignment Table */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm">
-        <h3 className="text-lg font-black text-gray-900 flex items-center gap-2 mb-2">
-          <Sliders className="w-5 h-5 text-purple-600" />
-          <span>تخصيص الموديلات للمهام السريرية (Task Model Mappings)</span>
-        </h3>
-        <p className="text-xs text-gray-500 mb-6">
-          يمكنك تحديد الموديل المعتمد لكل مهمة، وتفعيل خيار &quot;Use Main API Key&quot; لاستخدام المفتاح الموحد:
-        </p>
-
-        <div className="space-y-4 max-w-3xl">
-          {MODEL_RECOMMENDATIONS.map((rec) => {
-            const current = taskMappings[rec.taskType] || { model: rec.recommendedModelId, useMainKey: true };
-
-            return (
-              <div
-                key={rec.taskType}
-                className="p-4 rounded-2xl bg-gray-50 border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div>
-                  <h4 className="font-extrabold text-sm text-gray-900">{rec.titleAr}</h4>
-                  <p className="text-[11px] text-gray-500 mt-0.5 font-mono">{rec.taskType}</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <select
-                    value={current.model}
-                    onChange={(e) => {
-                      setTaskMappings({
-                        ...taskMappings,
-                        [rec.taskType]: { ...current, model: e.target.value },
-                      });
-                    }}
-                    className="bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 focus:outline-hidden"
-                  >
-                    <option value={rec.recommendedModelId}>{rec.recommendedModelId} (الافتراضي)</option>
-                    <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-                    <option value="gemini-1.5-pro">gemini-1.5-pro</option>
-                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
-                    <option value="gpt-4o">gpt-4o</option>
-                    <option value="gpt-4o-mini">gpt-4o-mini</option>
-                    <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
-                  </select>
-
-                  <label className="flex items-center gap-2 text-xs font-bold text-gray-600 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={current.useMainKey}
-                      onChange={(e) => {
-                        setTaskMappings({
-                          ...taskMappings,
-                          [rec.taskType]: { ...current, useMainKey: e.target.checked },
-                        });
-                      }}
-                      className="rounded-sm text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <span className="whitespace-nowrap">Use Main API Key</span>
-                  </label>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* 3. الصوت والسماع والصور */}
+      <VoiceSettings />
     </div>
   );
 }

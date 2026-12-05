@@ -41,7 +41,11 @@ export function calculateArabicSimilarity(str1: string, str2: string): number {
 
   if (!s1 || !s2) return 0;
   if (s1 === s2) return 100;
-  if (s1.includes(s2) || s2.includes(s1)) return 85;
+  // الكلمة المطلوبة جوه جملة أطول (مثلاً قال "دي قطة") — بس للكلمات من 3 حروف فأكثر
+  // (حرف واحد زي «ر» كان بيتحسب صح مع أي كلمة فيها راء — ده كان سبب النجاح الوهمي)
+  const shorter = s1.length < s2.length ? s1 : s2;
+  const longer = s1.length < s2.length ? s2 : s1;
+  if (shorter.length >= 3 && longer.split(/\s+/).includes(shorter)) return 90;
 
   const track = Array(s2.length + 1)
     .fill(null)

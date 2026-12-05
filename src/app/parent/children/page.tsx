@@ -5,13 +5,15 @@ import Navbar from '@/components/layout/Navbar';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
+import { useStoreVersion } from '@/lib/store/use-store';
 import { Child } from '@/types/models';
 import { UserCircle2, Plus, CheckCircle2, ChevronLeft, Bot, Calendar, MessageSquare } from 'lucide-react';
 
 export default function ChildrenListPage() {
   const [children, setChildren] = useState<Child[]>([]);
   const [activeChildId, setActiveChildId] = useState<string>('');
+  const { ready, version } = useStoreVersion();
 
   useEffect(() => {
     const list = DemoStore.getChildren();
@@ -27,7 +29,7 @@ export default function ChildrenListPage() {
 
     window.addEventListener('child-changed', handleChildChange);
     return () => window.removeEventListener('child-changed', handleChildChange);
-  }, []);
+  }, [version]);
 
   const handleSelectChild = (id: string) => {
     DemoStore.setActiveChildId(id);
@@ -41,7 +43,7 @@ export default function ChildrenListPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
         <Sidebar />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-x-hidden">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-x-hidden">
           
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -63,11 +65,22 @@ export default function ChildrenListPage() {
             </a>
           </div>
 
+          {ready && children.length === 0 && (
+            <div className="bg-white rounded-3xl border border-dashed border-indigo-200 p-8 text-center space-y-3">
+              <p className="text-sm text-gray-600">لم تقم بإضافة أي طفل بعد.</p>
+              <a href="/parent/children/new" className="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">
+                إضافة أول طفل
+              </a>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {children.map((child) => {
               const isActive = child.id === activeChildId;
-              const birthYear = parseInt(child.date_of_birth.slice(0, 4), 10) || 2021;
-              const ageYears = Math.max(1, 2026 - birthYear);
+              const ageYears = Math.max(
+                1,
+                Math.floor((Date.now() - new Date(child.date_of_birth).getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+              );
 
               return (
                 <div

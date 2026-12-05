@@ -5,66 +5,59 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import BrandLogo from '@/components/common/BrandLogo';
-import { DemoStore } from '@/lib/demo/demo-store';
-import { SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASS } from '@/lib/demo/sample-data';
-import { Mail, Lock, ArrowLeft, AlertCircle } from 'lucide-react';
+import { AppStore } from '@/lib/store/app-store';
+import { createClient } from '@/lib/supabase/client';
+import { Mail, Lock, ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
+import { translateAuthError, safeNext } from '@/lib/auth-errors';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setInfoMessage('');
+    const supabase = createClient();
+    if (!supabase) {
+      setErrorMessage('قاعدة البيانات غير مربوطة بعد. راجع إعداد متغيرات Supabase.');
+      return;
+    }
     setIsLoading(true);
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    // 1. Strict validation for Super Admin
-    if (cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase()) {
-      if (cleanPass !== SUPER_ADMIN_PASS) {
-        setIsLoading(false);
-        setErrorMessage('بيانات الدخول غير صحيحة، يرجى التأكد من البريد وكلمة المرور.');
-        return;
-      }
-      DemoStore.login(SUPER_ADMIN_EMAIL, 'admin');
-      setTimeout(() => {
-        window.location.href = '/admin';
-      }, 400);
-      return;
-    }
-
-    // 2. Validation for minimum password length
-    if (cleanPass.length < 6) {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) {
       setIsLoading(false);
-      setErrorMessage('يجب أن تتكون كلمة المرور من 6 أحرف أو أرقام على الأقل.');
+      setNeedsConfirm(error.message.toLowerCase().includes('not confirmed'));
+      setErrorMessage(translateAuthError(error.message));
       return;
     }
+    await AppStore.hydrate(true);
+    const role = AppStore.getUserRole();
+    const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+    window.location.href = next || (role === 'admin' ? '/admin' : role === 'specialist' ? '/specialist' : '/parent');
+  };
 
-    // 3. Authenticate regular accounts (Specialist vs Parent)
-    const accounts = DemoStore.getRegisteredAccounts();
-    const found = accounts.find(a => a.email.toLowerCase() === cleanEmail);
-
-    let targetRole: 'parent' | 'specialist' | 'admin' = 'parent';
-    if (found) {
-      targetRole = found.role;
-    } else if (cleanEmail.includes('dr.') || cleanEmail.includes('spec') || cleanEmail.includes('specialist')) {
-      targetRole = 'specialist';
+  const resendConfirmation = async () => {
+    const supabase = createClient();
+    if (!supabase || !email) return;
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setErrorMessage(translateAuthError(error.message));
+    else {
+      setErrorMessage('');
+      setInfoMessage('تم إرسال رسالة تأكيد جديدة إلى بريدك.');
     }
-
-    DemoStore.login(cleanEmail, targetRole);
-
-    setTimeout(() => {
-      if (targetRole === 'specialist') {
-        window.location.href = '/specialist';
-      } else {
-        window.location.href = '/parent';
-      }
-    }, 400);
   };
 
   return (
@@ -83,9 +76,22 @@ export default function LoginPage() {
           </div>
 
           {errorMessage && (
-            <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs flex items-center gap-2 animate-shake">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
-              <span>{errorMessage}</span>
+            <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs flex flex-col gap-2 animate-shake">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                <span>{errorMessage}</span>
+              </div>
+              {needsConfirm && (
+                <button type="button" onClick={resendConfirmation} className="self-start font-bold underline text-red-800 cursor-pointer">
+                  إعادة إرسال رسالة التأكيد
+                </button>
+              )}
+            </div>
+          )}
+          {infoMessage && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{infoMessage}</span>
             </div>
           )}
 
@@ -97,10 +103,12 @@ export default function LoginPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="email"
+                  dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900"
+                  className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900 text-right"
                 />
               </div>
             </div>
@@ -117,10 +125,12 @@ export default function LoginPage() {
                 <input
                   type="password"
                   required
+                  autoComplete="current-password"
+                  dir="ltr"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900"
+                  className="w-full pr-10 pl-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-indigo-500 text-gray-900 text-right"
                 />
               </div>
             </div>

@@ -6,7 +6,8 @@ import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
 import { Settings, Shield, Bell, Moon, Globe, CheckCircle2, Volume2, Sparkles, Mic } from 'lucide-react';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
+import SpecialistLinkCard from '@/components/parent/SpecialistLinkCard';
 import { speakArabicText } from '@/lib/ai/speech';
 
 export default function ParentSettingsPage() {
@@ -58,7 +59,7 @@ export default function ParentSettingsPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto flex">
         <Sidebar />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-3xl">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 max-w-3xl">
           
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-black text-gray-900 flex items-center gap-3">
@@ -69,6 +70,8 @@ export default function ParentSettingsPage() {
               تخصيص سلوك الجلسات الصوتية، تنبيهات التدريب اليومي، والخصوصية
             </p>
           </div>
+
+          <SpecialistLinkCard />
 
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-sm space-y-6">
             

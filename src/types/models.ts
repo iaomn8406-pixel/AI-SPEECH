@@ -113,6 +113,9 @@ export interface EducationalVideo {
   specialist_name: string;
   specialist_title: string;
   video_url: string;
+  storage_path?: string | null;
+  visibility?: 'public' | 'followers';
+  is_hidden?: boolean;
   thumbnail_url?: string;
   thumbnail_emoji?: string;
   duration_label?: string;
@@ -133,6 +136,8 @@ export interface SpecialistPost {
   content_ar: string;
   tag_ar: string;
   tags?: string[];
+  visibility?: 'public' | 'followers';
+  is_hidden?: boolean;
   likes_count: number;
   created_at: string;
 }
@@ -186,7 +191,9 @@ export interface SessionActivity {
   title_ar: string;
   instruction_ar: string;
   prompt_content: string; // The word, letter, question, or scenario
-  visual_cue?: string; // SVG data or image URL
+  visual_cue?: string; // إيموجي
+  image_url?: string; // صورة توضيحية مولدة بالـ AI
+  image_prompt?: string; // وصف الصورة (لتوليدها لاحقاً)
   audio_sample_url?: string; // Sample speech audio or text to synthesize
   expected_speech_target?: string; // Exact word or phrase for pronunciation comparison
   options?: Array<{
@@ -321,4 +328,112 @@ export interface ChildMemoryItem {
   details: Record<string, unknown>;
   created_at: string;
   importance: number;
+}
+
+// ======================= Platform (Supabase) types =======================
+
+export interface AppProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  phone?: string | null;
+  avatar_url?: string | null;
+  specialization?: string | null;
+  clinic_name?: string | null;
+  bio?: string | null;
+  promo_code?: string | null;
+  is_verified: boolean;
+  is_suspended: boolean;
+  linked_specialist_id?: string | null;
+  last_seen_at?: string | null;
+  created_at: string;
+}
+
+export interface SpecialistDirectoryEntry {
+  id: string;
+  full_name: string;
+  specialization: string | null;
+  clinic_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  promo_code: string | null;
+  is_verified: boolean;
+  followers_count: number;
+  children_count: number;
+  videos_count: number;
+}
+
+export type Audience = 'parent' | 'specialist';
+
+export interface PlatformFeature {
+  key: string;
+  audience: Audience;
+  name_ar: string;
+  description_ar: string;
+  icon: string;
+  is_ai: boolean;
+  limit_label: string | null;
+  is_enabled: boolean;
+  sort_order: number;
+}
+
+export interface Plan {
+  id: string;
+  audience: Audience;
+  name_ar: string;
+  description_ar: string;
+  price_monthly_usd: number;
+  price_yearly_usd: number;
+  is_default: boolean;
+  is_highlighted: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface PlanFeature {
+  plan_id: string;
+  feature_key: string;
+  included: boolean;
+  limit_value: number | null;
+}
+
+export interface Subscription {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  status: 'pending' | 'active' | 'rejected' | 'cancelled' | 'expired';
+  billing_cycle: 'monthly' | 'yearly';
+  currency: 'EGP' | 'USD';
+  amount: number;
+  payment_method: string | null;
+  payment_reference: string | null;
+  admin_note: string | null;
+  starts_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface Entitlement {
+  allowed: boolean;
+  limit: number | null;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PlatformSettings {
+  usd_egp_rate: number;
+  default_currency: 'EGP' | 'USD';
+  payment_instructions: string;
+  ai_provider: string;
+  ai_model: string;
+  yearly_discount_note: string;
 }

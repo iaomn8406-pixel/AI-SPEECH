@@ -5,7 +5,9 @@ import Navbar from '@/components/layout/Navbar';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
-import { DemoStore } from '@/lib/demo/demo-store';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
+import { useStoreVersion } from '@/lib/store/use-store';
+import NoChildState from '@/components/parent/NoChildState';
 import { Child, SessionResult } from '@/types/models';
 import { 
   TrendingUp, 
@@ -24,13 +26,16 @@ export default function ProgressPage() {
   const [activeChild, setActiveChild] = useState<Child | null>(null);
   const [results, setResults] = useState<SessionResult[]>([]);
 
+  const { ready, version } = useStoreVersion();
+
   useEffect(() => {
     const child = DemoStore.getActiveChild();
     setActiveChild(child);
     setResults(DemoStore.getSessionResults(child?.id));
-  }, []);
+  }, [version]);
 
-  if (!activeChild) return null;
+  if (!ready) return null;
+  if (!activeChild) return DemoStore.getActiveChild() ? null : <NoChildState />;
 
   const skillBars = [
     { label: 'النطق ومخارج الحروف', level: activeChild.pronunciation_level, color: 'from-blue-500 to-cyan-500' },
@@ -48,7 +53,17 @@ export default function ProgressPage() {
         <Sidebar />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-8 overflow-x-hidden">
-          
+          {!DemoStore.canUse('progress_reports') && (
+            <div className="p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-sm text-amber-900 font-bold">
+                التقارير التفصيلية والرسوم البيانية متاحة في الباقات المدفوعة. المعروض هنا ملخص مختصر.
+              </p>
+              <a href="/pricing" className="px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-black text-center shrink-0">
+                ترقية الباقة
+              </a>
+            </div>
+          )}
+
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -128,7 +143,7 @@ export default function ProgressPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
-                    {results.map((r) => (
+                    {(DemoStore.canUse('progress_reports') ? results : results.slice(0, 3)).map((r) => (
                       <tr key={r.id} className="hover:bg-gray-50/70">
                         <td className="py-4 px-4 font-extrabold text-gray-900">{r.session_title_ar}</td>
                         <td className="py-4 px-4 text-gray-500">

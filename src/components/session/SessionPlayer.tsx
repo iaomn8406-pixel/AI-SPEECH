@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Session, SessionActivity } from '@/types/models';
-import { DemoStore } from '@/lib/demo/demo-store';
-import { speakArabicText, analyzeChildSpeech } from '@/lib/ai/speech';
+import { AppStore as DemoStore } from '@/lib/store/app-store';
+import { analyzeChildSpeech } from '@/lib/ai/speech';
+import { speak, unlockAudio } from '@/lib/voice/tts';
+import { MicListener, recordOneUtterance, blobToBase64, micErrorMessage } from '@/lib/voice/mic';
 import MascotAvatar from '@/components/child/MascotAvatar';
 import ActivityRenderer, { SpokenFeedbackState } from './ActivityRenderer';
 import CelebrationModal from './CelebrationModal';
@@ -30,12 +32,18 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   const [activeTab, setActiveTab] = useState<'activities' | 'reading'>('activities');
   const [score, setScore] = useState(0);
   const [attempts, setAttempts] = useState(0);
+  const startedAtRef = useRef(Date.now());
+  const [lockedFeature, setLockedFeature] = useState<{ key: string; name: string }>({ key: 'live_call', name: 'مكالمة الأخصائية الذكية' });
   const [hasInteracted, setHasInteracted] = useState(false);
 
   const activeChild = DemoStore.getActiveChild();
   const currentActivity: SessionActivity = session.activities[currentIdx] || session.activities[0];
   const speechCancelRef = useRef<(() => void) | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const recorderRef = useRef<{ stop: () => void } | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
+  const [isChecking, setIsChecking] = useState(false);
 
   // Play audio on activity load
   useEffect(() => {
@@ -50,6 +58,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
 
     return () => {
       if (speechCancelRef.current) speechCancelRef.current();
+      recorderRef.current?.stop();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
@@ -61,6 +70,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   }, [currentIdx, hasInteracted]);
 
   const unlockAudioAndPlay = () => {
+    unlockAudio();
     setHasInteracted(true);
     playPrompt(currentActivity.instruction_ar);
   };
@@ -70,9 +80,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     setIsSpeaking(true);
     setMascotState('speaking');
 
-    const controller = speakArabicText(text, {
-      pitch: 1.25, // Female child-friendly specialist pitch
-      rate: 0.88,
+    const controller = speak(text, {
       onEnd: () => {
         setIsSpeaking(false);
         setMascotState('idle');
@@ -85,12 +93,6 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   const handleToggleMic = () => {
     setHasInteracted(true);
 
-    // Check if API key is active as requested by user
-    if (!DemoStore.hasActiveApiKey()) {
-      setShowApiKeyModal(true);
-      return;
-    }
-
     // If speaking, interrupt (Barge-in!)
     if (speechCancelRef.current) {
       speechCancelRef.current();
@@ -98,6 +100,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     }
 
     if (isListening) {
+      recorderRef.current?.stop();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -110,7 +113,15 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       return;
     }
 
-    // Check browser speech recognition
+    unlockAudio();
+
+    // 1) الطريقة الأدق: تسجيل الصوت نفسه والحكم عليه بالذكاء الاصطناعي في السيرفر
+    if (DemoStore.getAIStatus().audio && MicListener.isSupported()) {
+      listenWithServerAI();
+      return;
+    }
+
+    // 2) بديل: التعرف على الكلام من المتصفح (كروم/إيدج/سفاري)
     const windowWithSpeech = window as unknown as {
       SpeechRecognition?: any;
       webkitSpeechRecognition?: any;
@@ -193,6 +204,67 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     }
   };
 
+  const listenWithServerAI = async () => {
+    setIsListening(true);
+    setMascotState('listening');
+    setFeedback(null);
+    const rec = recordOneUtterance({ timeoutMs: 7000, onLevel: setMicLevel });
+    recorderRef.current = rec;
+    let result: { wav: Blob | null; heard: boolean };
+    try {
+      result = await rec.promise;
+    } catch (err) {
+      setIsListening(false);
+      setMascotState('idle');
+      setFeedback({ text: `⚠️ ${micErrorMessage(err)}`, status: 'mic_error', isCorrect: false });
+      return;
+    } finally {
+      recorderRef.current = null;
+      setMicLevel(0);
+    }
+    setIsListening(false);
+    if (!result.wav) {
+      setMascotState('idle');
+      handleNoSpeechDetected();
+      return;
+    }
+
+    setIsChecking(true);
+    setMascotState('listening');
+    try {
+      const target = currentActivity.expected_speech_target || currentActivity.prompt_content;
+      const res = await fetch('/api/ai/pronunciation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audio: await blobToBase64(result.wav),
+          target,
+          childName: activeChild?.name,
+          childId: activeChild?.id,
+        }),
+      });
+      const v = await res.json();
+      if (!res.ok) throw new Error(v.error || 'check_failed');
+      if (!v.spoke) {
+        handleNoSpeechDetected();
+        return;
+      }
+      applySpeechResult({
+        score: v.score,
+        isMatch: v.correct,
+        isUnclear: !v.correct && v.score >= 40,
+        heard: v.heard,
+        aiFeedback: v.feedback,
+        target,
+      });
+    } catch {
+      setFeedback({ text: '⚠️ تعذر تحليل الصوت الآن، جرب مرة تانية.', status: 'mic_error', isCorrect: false });
+      setMascotState('idle');
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
   const handleNoSpeechDetected = () => {
     setFeedback({
       text: 'لم نسمع صوتك يا بطل! لم يتم التقاط أي صوت.. اضغط على المايك وتحدث بوضوح.',
@@ -203,36 +275,44 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   };
 
   const processChildSpeechAttempt = (spoken: string) => {
-    setAttempts(prev => prev + 1);
     const target = currentActivity.expected_speech_target || currentActivity.prompt_content;
-    const analysis = analyzeChildSpeech(spoken, target);
+    const a = analyzeChildSpeech(spoken, target);
+    if (!a.spokenText) return handleNoSpeechDetected();
+    applySpeechResult({ score: a.similarityScore, isMatch: a.isMatch, isUnclear: a.isUnclear, heard: spoken, target });
+  };
+
+  const applySpeechResult = (r: { score: number; isMatch: boolean; isUnclear: boolean; heard: string; target: string; aiFeedback?: string }) => {
+    setAttempts(prev => prev + 1);
+    const target = r.target;
+    const heardNote = r.heard ? ` (سمعتك بتقول: «${r.heard}»)` : '';
+    const analysis = { similarityScore: r.score, isMatch: r.isMatch, isUnclear: !r.isMatch && r.isUnclear, isWrong: !r.isMatch && !r.isUnclear };
 
     // CLINICAL CRITERIA:
     // 1. If wrong (< 40% similarity)
     if (analysis.isWrong) {
       setCorrectAttempts(0);
       setFeedback({
-        text: `نطق غير دقيق (${analysis.similarityScore}%).. الكلمة المستهدفة هي «${target}»، اسمعني كويس وجرب تاني!`,
+        text: `${r.aiFeedback || `نطق غير دقيق (${analysis.similarityScore}%).. الكلمة المستهدفة هي «${target}»، اسمعني كويس وجرب تاني!`}${heardNote}`,
         status: 'wrong',
         isCorrect: false,
         score: analysis.similarityScore,
       });
       setMascotState('idle');
       // Speak correction
-      playPrompt(`نطق غير صحيح يا بطل، اسمع الكلمة جيداً: ${target}، وحاول مرة أخرى.`);
+      playPrompt(r.aiFeedback || `نطق غير صحيح يا بطل، اسمع الكلمة جيداً: ${target}، وحاول مرة أخرى.`);
       return;
     }
 
     // 2. If unclear (40% - 69% similarity)
     if (analysis.isUnclear) {
       setFeedback({
-        text: `الصوت مش واضح قوي يا بطل (${analysis.similarityScore}%).. عيد تاني بهدوء وركز في مخرج الحرف!`,
+        text: `${r.aiFeedback || `الصوت مش واضح قوي يا بطل (${analysis.similarityScore}%).. عيد تاني بهدوء وركز في مخرج الحرف!`}${heardNote}`,
         status: 'unclear',
         isCorrect: false,
         score: analysis.similarityScore,
       });
       setMascotState('idle');
-      playPrompt('الصوت غير واضح يا بطل، أعد النطق بهدوء وركز في مخرج الحرف.');
+      playPrompt(r.aiFeedback || 'الصوت غير واضح يا بطل، أعد النطق بهدوء وركز في مخرج الحرف.');
       return;
     }
 
@@ -310,18 +390,23 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     setShowCelebration(true);
     setMascotState('celebrating');
 
+    if (!activeChild) return;
+    // نتيجة حقيقية: الإجابات الصحيحة ÷ عدد المحاولات
+    const correct = Math.round(score / 25);
+    const totalAttempts = Math.max(attempts, correct, 1);
+    const accuracy = Math.min(100, Math.round((correct / totalAttempts) * 100));
     DemoStore.addSessionResult({
       child_id: activeChild.id,
       session_id: session.id,
       session_title_ar: session.title_ar,
-      score: Math.min(100, score + 25),
+      score: Math.min(100, Math.round((correct / Math.max(session.activities.length, 1)) * 100)),
       max_score: 100,
-      accuracy_percentage: Math.min(100, Math.round(((score + 25) / 100) * 100)),
-      attempts_count: Math.max(session.activities.length, attempts),
-      duration_seconds: 420,
+      accuracy_percentage: accuracy,
+      attempts_count: totalAttempts,
+      duration_seconds: Math.round((Date.now() - startedAtRef.current) / 1000),
       skills_practiced: session.target_skills_ar,
-      pronunciation_accuracy: 92,
-      ai_summary: `أتم ${activeChild.name} جميع أنشطة الجلسة بتفاعل لغوي ممتاز وحقق شرط التكرار والإتقان مرتين لكل حرف.`,
+      pronunciation_accuracy: accuracy,
+      ai_summary: `أتم ${activeChild.name} الجلسة بـ ${correct} إجابة صحيحة من ${totalAttempts} محاولة (دقة ${accuracy}%).`,
     });
   };
 
@@ -357,7 +442,8 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
           <button
             type="button"
             onClick={() => {
-              if (!DemoStore.hasActiveApiKey()) {
+              if (!DemoStore.canUse('live_call')) {
+                setLockedFeature({ key: 'live_call', name: 'مكالمة الأخصائية الذكية' });
                 setShowApiKeyModal(true);
               } else {
                 setShowLiveCall(true);
@@ -470,6 +556,30 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
               onAnswerSelected={handleOptionAnswer}
               spokenFeedback={feedback}
             />
+
+            {(isListening || isChecking) && (
+              <div className="mt-4 w-full max-w-sm bg-white rounded-2xl border border-indigo-100 shadow-sm px-4 py-3 flex items-center gap-3 animate-fade-in" role="status" aria-live="polite">
+                {isChecking ? (
+                  <>
+                    <span className="w-5 h-5 border-[3px] border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0" />
+                    <span className="text-sm font-bold text-indigo-800">بسمع نطقك وبقيّمه...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex items-end gap-[3px] h-6 shrink-0" aria-hidden>
+                      {[0.5, 0.8, 1, 0.8, 0.5].map((m, i) => (
+                        <span
+                          key={i}
+                          className="w-1.5 rounded-full bg-gradient-to-t from-emerald-500 to-teal-300 transition-[height] duration-75"
+                          style={{ height: `${Math.max(15, Math.min(100, micLevel * 100 * m + 15))}%` }}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-sm font-bold text-emerald-800">اتكلم دلوقتي... هقف لوحدي لما تخلّص</span>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
       </main>
@@ -532,6 +642,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
           setScore(0);
           setAttempts(0);
           setCorrectAttempts(0);
+          startedAtRef.current = Date.now();
         }}
       />
 
@@ -539,7 +650,8 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       <ApiKeyNoticeModal
         isOpen={showApiKeyModal}
         onClose={() => setShowApiKeyModal(false)}
-        featureName="المحادثة الصوتية وتحليل النطق الفعلي"
+        featureName={lockedFeature.name}
+        featureKey={lockedFeature.key}
       />
     </div>
   );

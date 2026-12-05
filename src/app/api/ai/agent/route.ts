@@ -1,0 +1,62 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { aiChat, getAIConfig } from '@/lib/ai/server-config';
+import { childAgentPrompt } from '@/lib/ai/prompts';
+import { dailyCap, featureAllowed, logUsage, requireUser } from '@/lib/api/guard';
+import type { Child } from '@/types/models';
+
+/** عقل الأخصائية في المكالمة الصوتية مع الطفل */
+export async function POST(req: NextRequest) {
+  const ctx = await requireUser();
+  if (ctx instanceof NextResponse) return ctx;
+  if (!(await featureAllowed(ctx, 'live_call'))) {
+    return NextResponse.json({ error: 'الميزة غير متاحة في باقتك', code: 'feature_locked' }, { status: 402 });
+  }
+  const capped = await dailyCap(ctx, 'agent_turn', 500);
+  if (capped) return capped;
+
+  const body = await req.json().catch(() => ({}));
+  const message = typeof body.message === 'string' ? body.message.slice(0, 1000) : '';
+  const topic = typeof body.topic === 'string' ? body.topic.slice(0, 120) : 'تأهيل النطق والتخاطب';
+  const history = (Array.isArray(body.history) ? body.history : [])
+    .slice(-12)
+    .filter((m: { role?: string; content?: string }) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content.slice(0, 800) }));
+
+  let child: Child | null = null;
+  if (typeof body.childId === 'string') {
+    const { data } = await ctx.supabase.from('children').select('*').eq('id', body.childId).maybeSingle();
+    child = data as Child | null;
+  }
+
+  const cfg = await getAIConfig();
+  if (!cfg) {
+    return NextResponse.json({ reply: 'معلش يا بطل، أنا مش قادرة أسمعك كويس دلوقتي. جرب كمان شوية!', show_image: false, offline: true });
+  }
+
+  const userTurn = message.trim() ? `الطفل قال: «${message}»` : 'الطفل لسه داخل المكالمة — ابدئي بتحية قصيرة وسؤال بسيط يفتح التدريب.';
+  try {
+    const out = await aiChat(cfg, [{ role: 'system', content: childAgentPrompt(child, topic) }, ...history, { role: 'user', content: userTurn }], {
+      temperature: 0.7,
+      maxTokens: 400,
+      json: true,
+    });
+    await logUsage(ctx, 'agent_turn', { provider: cfg.provider, model: cfg.model, tokens: out.tokens, childId: child?.id });
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(out.content.slice(out.content.indexOf('{'), out.content.lastIndexOf('}') + 1));
+    } catch {
+      parsed = { reply: out.content };
+    }
+    return NextResponse.json({
+      reply: String(parsed.reply || '').replace(/\*/g, '').slice(0, 600) || 'ممكن تقولها تاني يا بطل؟',
+      show_image: Boolean(parsed.show_image) && Boolean(parsed.image_prompt),
+      image_prompt: String(parsed.image_prompt || '').slice(0, 400),
+      image_caption: String(parsed.image_caption || '').slice(0, 80),
+      dismiss_image: Boolean(parsed.dismiss_image),
+      target_word: String(parsed.target_word || '').slice(0, 60),
+    });
+  } catch (err) {
+    console.error('agent error:', err instanceof Error ? err.message : err);
+    return NextResponse.json({ reply: 'ثانية واحدة يا بطل، الصوت قطع. قول تاني؟', show_image: false });
+  }
+}
