@@ -282,6 +282,50 @@ create table if not exists public.custom_sessions (
 -- =========================================================================
 -- 3) الأخصائيين: متابعة، فيديوهات، منشورات، إشعارات
 -- =========================================================================
+
+-- =========================================================================
+-- 3b) المرحلة 2: الخطة، تقارير الجلسات، الواجبات
+-- =========================================================================
+-- التقييم المبدئي + خطة 4 أسابيع
+create table if not exists public.child_plans (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  assessment jsonb not null default '{}',
+  summary text not null default '',
+  plan jsonb not null default '{}',
+  progress jsonb not null default '{}',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_child_plans_child on public.child_plans(child_id, created_at desc);
+
+-- تقرير جلسة الأخصائي (من تسجيل صوتي)
+create table if not exists public.session_notes (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  specialist_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  transcript text not null default '',
+  report jsonb not null default '{}',
+  shared_with_parent boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_session_notes_child on public.session_notes(child_id, created_at desc);
+
+-- واجب منزلي بالصور
+create table if not exists public.homework (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  title text not null,
+  items jsonb not null default '[]',
+  status text not null default 'assigned' check (status in ('assigned', 'done')),
+  due_date date,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+create index if not exists idx_homework_child on public.homework(child_id, created_at desc);
+
 create table if not exists public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
   specialist_id uuid not null references public.profiles(id) on delete cascade,
@@ -797,6 +841,9 @@ alter table public.platform_settings enable row level security;
 alter table public.ai_secrets enable row level security;
 alter table public.usage_logs enable row level security;
 alter table public.message_log enable row level security;
+alter table public.child_plans enable row level security;
+alter table public.session_notes enable row level security;
+alter table public.homework enable row level security;
 
 -- حذف السياسات القديمة قبل إعادة إنشائها
 do $$
@@ -937,6 +984,42 @@ create policy settings_admin on public.platform_settings for all using (public.i
 
 -- ai_secrets: لا يوجد أي policy عن قصد ← لا يقرأه إلا السيرفر بالـ service role
 
+-- child_plans: ولي الأمر والأخصائي المتابع
+create policy plans_child_select on public.child_plans for select using (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
+);
+create policy plans_child_insert on public.child_plans for insert with check (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+);
+create policy plans_child_update on public.child_plans for update using (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+);
+
+-- session_notes: الأخصائي صاحبها، وولي الأمر يشوفها لو اتشاركت
+create policy notes_select on public.session_notes for select using (
+  specialist_id = auth.uid() or public.is_admin()
+  or (shared_with_parent and exists (select 1 from public.children c where c.id = child_id and c.parent_id = auth.uid()))
+);
+create policy notes_insert on public.session_notes for insert with check (
+  specialist_id = auth.uid() and exists (select 1 from public.children c where c.id = child_id and c.specialist_id = auth.uid())
+);
+create policy notes_update on public.session_notes for update using (specialist_id = auth.uid());
+create policy notes_delete on public.session_notes for delete using (specialist_id = auth.uid());
+
+-- homework: ولي الأمر والأخصائي
+create policy homework_select on public.homework for select using (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
+);
+create policy homework_insert on public.homework for insert with check (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+);
+create policy homework_update on public.homework for update using (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+);
+create policy homework_delete on public.homework for delete using (
+  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+);
+
 -- message_log: الأدمن يشوفه بس، والكتابة من السيرفر (service role)
 create policy message_log_admin on public.message_log for select using (public.is_admin());
 
@@ -986,6 +1069,13 @@ insert into public.platform_settings (key, value) values
   ('image_provider', '"auto"'),
   ('image_model', '""'),
   ('online_payment_enabled', 'true'),
+  -- المكالمة اللحظية: auto = Gemini Live لو في مفتاح Gemini، وإلا OpenAI Realtime
+  ('realtime_provider', '"auto"'),
+  ('realtime_model_gemini', '"gemini-live-2.5-flash-preview"'),
+  ('realtime_model_openai', '"gpt-realtime"'),
+  ('realtime_voice_gemini', '"Kore"'),
+  ('realtime_voice_openai', '"marin"'),
+  ('realtime_max_minutes', '10'),
   ('manual_payment_enabled', 'true')
 on conflict (key) do nothing;
 
@@ -1011,6 +1101,9 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('specialist_link', 'parent', 'الربط مع أخصائي', 'ربط طفلك بأخصائي يتابع تقدمه ويكتب له أهداف', '🩺', false, null, 9),
   ('whatsapp_reminders', 'parent', 'تذكير يومي على واتساب', 'رسالة يومية بميعاد جلسة طفلك وسلسلة أيامه', '💬', false, null, 10),
   ('weekly_report', 'parent', 'تقرير أسبوعي على الإيميل', 'ملخص أسبوعي بتقدم طفلك مع تقرير قابل للطباعة PDF', '📧', false, null, 11),
+  ('ai_assessment', 'parent', 'التقييم المبدئي وخطة 4 أسابيع', 'الذكاء الاصطناعي يقيّم طفلك ويعمل له خطة أسبوع بأسبوع', '🧭', true, 'تقييم شهرياً', 12),
+  ('ai_homework', 'parent', 'واجب منزلي بالصور', 'واجب يومي بصور مرسومة مخصوص لطفلك', '🖍️', true, 'واجب شهرياً', 13),
+  ('realtime_call', 'parent', 'المكالمة اللحظية', 'مكالمة صوتية فورية بدون أي تأخير، زي مكالمة حقيقية', '⚡', true, 'دقيقة يومياً', 14),
   -- الأخصائي
   ('spec_children', 'specialist', 'إدارة حالات الأطفال', 'متابعة الأطفال المرتبطين بكودك وكتابة الملاحظات', '🗂️', false, 'حالة', 1),
   ('spec_goals', 'specialist', 'الأهداف العلاجية', 'إضافة واعتماد أهداف علاجية لكل طفل', '🎯', false, null, 2),
@@ -1042,6 +1135,15 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('parent-free', 'specialist_link', true, null),
   ('parent-free', 'whatsapp_reminders', false, null),
   ('parent-free', 'weekly_report', false, null),
+  ('parent-free', 'ai_assessment', true, 1),
+  ('parent-free', 'ai_homework', false, null),
+  ('parent-free', 'realtime_call', false, null),
+  ('parent-plus', 'ai_assessment', true, 4),
+  ('parent-plus', 'ai_homework', true, 20),
+  ('parent-plus', 'realtime_call', true, 15),
+  ('parent-family', 'ai_assessment', true, null),
+  ('parent-family', 'ai_homework', true, null),
+  ('parent-family', 'realtime_call', true, 40),
   ('parent-plus', 'whatsapp_reminders', true, null),
   ('parent-plus', 'weekly_report', true, null),
   ('parent-family', 'whatsapp_reminders', true, null),

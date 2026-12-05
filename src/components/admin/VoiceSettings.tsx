@@ -16,6 +16,12 @@ interface Config {
     image_provider: 'auto' | 'gemini' | 'openai' | 'none';
     image_model: string;
     text_provider: string;
+    realtime_provider: 'auto' | 'gemini' | 'openai' | 'off';
+    realtime_model_gemini: string;
+    realtime_model_openai: string;
+    realtime_voice_gemini: string;
+    realtime_voice_openai: string;
+    realtime_max_minutes: number;
   };
   keys: { gemini: boolean; openai: boolean; elevenlabs: boolean };
   catalog: Record<'gemini' | 'openai' | 'elevenlabs', { models: string[]; voices: Array<{ id: string; label: string; preview?: string }> }>;
@@ -42,6 +48,14 @@ export default function VoiceSettings() {
   const [imageProvider, setImageProvider] = useState<'auto' | 'gemini' | 'openai' | 'none'>('auto');
   const [imageModel, setImageModel] = useState('');
   const [sample, setSample] = useState(SAMPLE);
+  const [rt, setRt] = useState({
+    realtime_provider: 'auto' as Config['settings']['realtime_provider'],
+    realtime_model_gemini: '',
+    realtime_model_openai: '',
+    realtime_voice_gemini: 'Kore',
+    realtime_voice_openai: 'marin',
+    realtime_max_minutes: 10,
+  });
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -66,6 +80,14 @@ export default function VoiceSettings() {
       setAudioAI(s.audio_ai_provider);
       setImageProvider(s.image_provider);
       setImageModel(s.image_model);
+      setRt({
+        realtime_provider: s.realtime_provider,
+        realtime_model_gemini: s.realtime_model_gemini,
+        realtime_model_openai: s.realtime_model_openai,
+        realtime_voice_gemini: s.realtime_voice_gemini,
+        realtime_voice_openai: s.realtime_voice_openai,
+        realtime_max_minutes: s.realtime_max_minutes,
+      });
     });
   }, [load]);
 
@@ -131,6 +153,7 @@ export default function VoiceSettings() {
           audio_ai_provider: audioAI,
           image_provider: imageProvider,
           image_model: imageModel.trim(),
+          ...rt,
         }),
       });
       const d = await res.json().catch(() => ({}));
@@ -309,6 +332,57 @@ export default function VoiceSettings() {
             <option value="none">إيقاف الصور</option>
           </select>
           <input value={imageModel} onChange={(e) => setImageModel(e.target.value)} dir="ltr" placeholder="اسم موديل مخصص (اختياري)" className={select} />
+        </div>
+      </div>
+
+      {/* Realtime */}
+      <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-3">
+        <span className="font-black text-sm">⚡ المكالمة اللحظية (صوت ↔ صوت مباشر، أسرع رد ومقاطعة طبيعية)</span>
+        <p className="text-[11px] text-gray-600">
+          بتشتغل بـ Gemini Live أو OpenAI Realtime. لو فشلت لأي سبب، المكالمة بتكمّل تلقائياً بالطريقة العادية (الصوت اللي فوق).
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">المزود</span>
+            <select value={rt.realtime_provider} onChange={(e) => setRt({ ...rt, realtime_provider: e.target.value as typeof rt.realtime_provider })} className={select}>
+              <option value="auto">تلقائي (Gemini أولاً)</option>
+              <option value="gemini">Gemini Live</option>
+              <option value="openai">OpenAI Realtime</option>
+              <option value="off">إيقاف (المكالمة العادية بس)</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">أقصى مدة للمكالمة (دقيقة)</span>
+            <input type="number" min={1} max={30} value={rt.realtime_max_minutes} onChange={(e) => setRt({ ...rt, realtime_max_minutes: Number(e.target.value) })} className={select} />
+          </label>
+          <span className="text-[11px] text-gray-500 self-end">الدقايق اليومية لكل باقة بتتحدد من صفحة الباقات (ميزة «المكالمة اللحظية»).</span>
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">موديل Gemini Live</span>
+            <input dir="ltr" value={rt.realtime_model_gemini} onChange={(e) => setRt({ ...rt, realtime_model_gemini: e.target.value })} className={select} />
+          </label>
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">صوت Gemini Live</span>
+            <select value={rt.realtime_voice_gemini} onChange={(e) => setRt({ ...rt, realtime_voice_gemini: e.target.value })} className={select}>
+              {cfg.catalog.gemini.voices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span />
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">موديل OpenAI Realtime</span>
+            <input dir="ltr" value={rt.realtime_model_openai} onChange={(e) => setRt({ ...rt, realtime_model_openai: e.target.value })} className={select} />
+          </label>
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-gray-700">صوت OpenAI Realtime</span>
+            <select value={rt.realtime_voice_openai} onChange={(e) => setRt({ ...rt, realtime_voice_openai: e.target.value })} className={select}>
+              {['marin', 'cedar', 'shimmer', 'coral', 'sage', 'alloy', 'ash', 'ballad', 'echo', 'verse'].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 

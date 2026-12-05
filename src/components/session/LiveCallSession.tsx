@@ -5,6 +5,7 @@ import { PhoneCall, PhoneOff, Mic, MicOff, MessageSquare, HelpCircle, Send, Load
 import { AppStore } from '@/lib/store/app-store';
 import { VoiceLoop, type LoopState } from '@/lib/voice/loop';
 import { MicListener, micErrorMessage } from '@/lib/voice/mic';
+import { createRealtimeCall, type RealtimeCall, type RealtimeState } from '@/lib/voice/realtime';
 import { downloadFile } from '@/lib/download';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
 import MascotAvatar from '@/components/child/MascotAvatar';
@@ -47,6 +48,9 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
   const [locked, setLocked] = useState(!allowed);
 
   const loopRef = useRef<VoiceLoop | null>(null);
+  const rtRef = useRef<RealtimeCall | null>(null);
+  const [isRealtime, setIsRealtime] = useState(false);
+  const minuteTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const historyRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +64,14 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, showChat]);
 
-  useEffect(() => () => loopRef.current?.stop(), []);
+  useEffect(
+    () => () => {
+      loopRef.current?.stop();
+      rtRef.current?.stop();
+      if (minuteTimer.current) clearInterval(minuteTimer.current);
+    },
+    []
+  );
 
   const push = (m: CallMessage) => setMessages((prev) => [...prev, m]);
 
@@ -113,10 +124,71 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     [child?.id, sessionTopic, showImage]
   );
 
+  /** المكالمة اللحظية (Gemini Live / OpenAI Realtime) — لو فشلت نرجع للطريقة العادية */
+  const tryRealtime = async (): Promise<boolean> => {
+    if (!status.realtime || !AppStore.canUse('realtime_call')) return false;
+    try {
+      setLoopState('thinking');
+      const res = await fetch('/api/ai/realtime', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ childId: child?.id, topic: sessionTopic, mode: 'child' }),
+      });
+      if (!res.ok) return false;
+      const session = await res.json();
+      const stateMap: Record<RealtimeState, LoopState> = {
+        connecting: 'thinking',
+        listening: 'listening',
+        'user-speaking': 'user-speaking',
+        speaking: 'speaking',
+        closed: 'idle',
+      };
+      const call = createRealtimeCall(session, {
+        onState: (st) => setLoopState(stateMap[st]),
+        onLevel: setLevel,
+        onError: setError,
+        onTranscript: (role, text) => push({ id: `${role}-${Date.now()}-${Math.random()}`, sender: role === 'user' ? 'child' : 'specialist', text }),
+        onTool: (name, args) => {
+          if (name === 'show_image' && args.prompt) showImage(String(args.prompt), String(args.caption || ''));
+          if (name === 'dismiss_image') setOverlay(null);
+        },
+      });
+      await call.start();
+      rtRef.current = call;
+      setIsRealtime(true);
+      // كل دقيقة بتتحسب من رصيد الباقة، والمكالمة بتقفل لما الدقايق تخلص
+      let minutes = 1;
+      AppStore.logUsage('realtime_call', child?.id);
+      minuteTimer.current = setInterval(() => {
+        if (minutes >= (session.maxMinutes || 10)) {
+          setError('خلصت دقايق المكالمة اللحظية — تقدر تكمّل بالمكالمة العادية.');
+          call.stop();
+          rtRef.current = null;
+          setIsRealtime(false);
+          if (minuteTimer.current) clearInterval(minuteTimer.current);
+          return;
+        }
+        minutes++;
+        AppStore.logUsage('realtime_call', child?.id);
+      }, 60000);
+      return true;
+    } catch (err) {
+      console.warn('realtime failed, falling back', err);
+      rtRef.current?.stop();
+      rtRef.current = null;
+      return false;
+    }
+  };
+
   const startCall = async () => {
     setError('');
     if (!MicListener.isSupported()) {
       setError('الجهاز أو المتصفح ده مش بيدعم المايكروفون. جرّب كروم أو سفاري.');
+      return;
+    }
+    if (await tryRealtime()) {
+      setStarted(true);
+      AppStore.logUsage('live_call', child?.id);
       return;
     }
     const loop = new VoiceLoop({
@@ -143,6 +215,8 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
 
   const endCall = () => {
     loopRef.current?.stop();
+    rtRef.current?.stop();
+    if (minuteTimer.current) clearInterval(minuteTimer.current);
     onEndCall();
   };
 
@@ -150,11 +224,13 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     const m = !muted;
     setMuted(m);
     loopRef.current?.setMuted(m);
+    rtRef.current?.setMuted(m);
   };
 
   const sendText = (text: string) => {
     if (!text.trim()) return;
-    loopRef.current?.sendText(text.trim());
+    if (rtRef.current) rtRef.current.sendText(text.trim());
+    else loopRef.current?.sendText(text.trim());
   };
 
   const understood = () => {
@@ -174,7 +250,10 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-500 to-orange-400 flex items-center justify-center shrink-0 text-xl">👩‍⚕️</div>
           <div className="min-w-0">
             <h3 className="font-black text-sm sm:text-base truncate">سارة — أخصائية التخاطب</h3>
-            <p className="text-xs text-emerald-300 font-mono">{started ? `مكالمة جارية • ${fmt(duration)}` : 'جاهزة للاتصال'}</p>
+            <p className="text-xs text-emerald-300 font-mono">
+              {started ? `مكالمة جارية • ${fmt(duration)}` : 'جاهزة للاتصال'}
+              {isRealtime && <span className="mr-2 text-amber-300 font-sans font-bold">⚡ لحظية</span>}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">

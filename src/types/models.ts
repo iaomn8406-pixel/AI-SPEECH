@@ -439,3 +439,70 @@ export interface PlatformSettings {
   ai_model: string;
   yearly_discount_note: string;
 }
+
+// ======================= المرحلة 2 =======================
+export interface PlanWeek {
+  week: number;
+  focus: string;
+  goal: string;
+  daily_activities: string[];
+  session_ids: string[];
+}
+
+export interface ChildPlan {
+  id: string;
+  child_id: string;
+  summary: string;
+  plan: {
+    strengths: string[];
+    needs: string[];
+    red_flags: string[];
+    parent_tips: string[];
+    levels: Record<string, number>;
+    weeks: PlanWeek[];
+  };
+  progress: Record<string, boolean>;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface SessionNote {
+  id: string;
+  child_id: string;
+  specialist_id: string;
+  transcript: string;
+  report: {
+    summary?: string;
+    activities_done?: string[];
+    observations?: string[];
+    progress?: string;
+    challenges?: string[];
+    home_tasks?: string[];
+    next_session?: string;
+    parent_message?: string;
+    suggested_goals?: string[];
+  };
+  shared_with_parent: boolean;
+  created_at: string;
+}
+
+export interface HomeworkItem {
+  id: string;
+  type: 'say' | 'find' | 'do';
+  instruction: string;
+  target_word: string;
+  image_prompt: string;
+  image_url: string | null;
+  done: boolean;
+}
+
+export interface Homework {
+  id: string;
+  child_id: string;
+  title: string;
+  items: HomeworkItem[];
+  status: 'assigned' | 'done';
+  due_date: string | null;
+  created_at: string;
+  completed_at: string | null;
+}

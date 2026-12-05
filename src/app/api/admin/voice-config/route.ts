@@ -31,6 +31,12 @@ export async function GET(req: NextRequest) {
       image_provider: s.image_provider || 'auto',
       image_model: s.image_model || '',
       text_provider: s.ai_provider || 'gemini',
+      realtime_provider: s.realtime_provider || 'auto',
+      realtime_model_gemini: s.realtime_model_gemini || 'gemini-live-2.5-flash-preview',
+      realtime_model_openai: s.realtime_model_openai || 'gpt-realtime',
+      realtime_voice_gemini: s.realtime_voice_gemini || 'Kore',
+      realtime_voice_openai: s.realtime_voice_openai || 'marin',
+      realtime_max_minutes: Number(s.realtime_max_minutes) || 10,
     },
     keys,
     catalog: { ...VOICE_CATALOG, elevenlabs: { ...VOICE_CATALOG.elevenlabs, voices: elevenVoices } },
@@ -60,6 +66,12 @@ export async function POST(req: NextRequest) {
     ['audio_ai_provider', ['auto', 'gemini', 'openai'].includes(b.audio_ai_provider) ? b.audio_ai_provider : undefined],
     ['image_provider', ['auto', 'gemini', 'openai', 'none'].includes(b.image_provider) ? b.image_provider : undefined],
     ['image_model', b.image_model],
+    ['realtime_provider', ['auto', 'gemini', 'openai', 'off'].includes(b.realtime_provider) ? b.realtime_provider : undefined],
+    ['realtime_model_gemini', b.realtime_model_gemini],
+    ['realtime_model_openai', b.realtime_model_openai],
+    ['realtime_voice_gemini', b.realtime_voice_gemini],
+    ['realtime_voice_openai', b.realtime_voice_openai],
+    ['realtime_max_minutes', Number.isFinite(Number(b.realtime_max_minutes)) ? Math.min(30, Math.max(1, Number(b.realtime_max_minutes))) : undefined],
   ]
     .filter(([, v]) => v !== undefined && v !== null)
     .map(([key, value]) => ({ key: String(key), value: typeof value === 'string' ? value.slice(0, 120) : value, updated_at: now }));

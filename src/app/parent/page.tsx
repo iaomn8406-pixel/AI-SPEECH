@@ -12,6 +12,8 @@ import { useStoreVersion } from '@/lib/store/use-store';
 import NoChildState from '@/components/parent/NoChildState';
 import GenerateSessionCard from '@/components/parent/GenerateSessionCard';
 import StreakBadgesCard from '@/components/parent/StreakBadgesCard';
+import PlanCard from '@/components/parent/PlanCard';
+import HomeworkCard from '@/components/parent/HomeworkCard';
 import { Child, SessionResult, ChildGoal, Session } from '@/types/models';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import { 
@@ -157,6 +159,10 @@ export default function ParentDashboardPage() {
               </div>
             </div>
           </div>
+
+          <PlanCard child={activeChild} />
+
+          <HomeworkCard child={activeChild} />
 
           <StreakBadgesCard results={results} childName={activeChild.name} />
 

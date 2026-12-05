@@ -6,6 +6,9 @@ import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import type {
   AppNotification,
   AppProfile,
+  ChildPlan,
+  Homework,
+  SessionNote,
   Child,
   ChildGoal,
   ConsultationMessage,
@@ -79,6 +82,9 @@ interface StoreState {
   settings: PlatformSettings;
   aiConfigured: boolean;
   aiStatus: AIStatus;
+  plans: ChildPlan[];
+  notes: SessionNote[];
+  homework: Homework[];
 }
 
 export interface AIStatus {
@@ -86,8 +92,9 @@ export interface AIStatus {
   voice: 'browser' | 'server';
   audio: boolean;
   image: boolean;
+  realtime: boolean;
 }
-const EMPTY_STATUS: AIStatus = { configured: false, voice: 'browser', audio: false, image: false };
+const EMPTY_STATUS: AIStatus = { configured: false, voice: 'browser', audio: false, image: false, realtime: false };
 
 const emptyState = (): StoreState => ({
   ready: false,
@@ -112,6 +119,9 @@ const emptyState = (): StoreState => ({
   settings: DEFAULT_SETTINGS,
   aiConfigured: false,
   aiStatus: EMPTY_STATUS,
+  plans: [],
+  notes: [],
+  homework: [],
 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -193,6 +203,9 @@ export function startOfPeriod(period: 'day' | 'week' | 'month'): Date {
 /** الفترة اللي بيتحسب عليها حد كل ميزة */
 export const FEATURE_PERIODS: Record<string, 'day' | 'week' | 'month' | 'total'> = {
   ai_consultation: 'day',
+  realtime_call: 'day',
+  ai_assessment: 'month',
+  ai_homework: 'month',
   live_call: 'day',
   interactive_sessions: 'week',
   ai_session_generator: 'month',
@@ -303,6 +316,11 @@ export class AppStore {
       sb.from('subscriptions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       sb.from('usage_logs').select('task_type, created_at').eq('user_id', user.id).gte('created_at', monthStart),
     ]);
+    const [plans, notes, homework] = await Promise.all([
+      sb.from('child_plans').select('*').eq('is_active', true).order('created_at', { ascending: false }),
+      sb.from('session_notes').select('*').order('created_at', { ascending: false }).limit(100),
+      sb.from('homework').select('*').order('created_at', { ascending: false }).limit(100),
+    ]);
 
     const ent: Record<string, Entitlement> = {};
     let planId: string | null = null;
@@ -334,6 +352,9 @@ export class AppStore {
       settings,
       aiConfigured: Boolean(aiStatus.configured),
       aiStatus: { ...EMPTY_STATUS, ...aiStatus },
+      plans: (plans.data as ChildPlan[]) || [],
+      notes: (notes.data as SessionNote[]) || [],
+      homework: (homework.data as Homework[]) || [],
     };
 
     sb.rpc('touch_last_seen').then(() => undefined);
@@ -913,6 +934,73 @@ export class AppStore {
     if (!sb) return;
     await sb.rpc('unlink_specialist');
     await this.hydrate(true);
+  }
+
+  // ------------------------------------------------------- المرحلة 2
+  static getPlan(childId: string): ChildPlan | null {
+    return this.state.plans.find((p) => p.child_id === childId) || null;
+  }
+
+  static rememberPlan(plan: ChildPlan) {
+    this.state.plans = [plan, ...this.state.plans.filter((p) => p.child_id !== plan.child_id)];
+    this.emit('child-changed');
+  }
+
+  static async togglePlanTask(planId: string, key: string) {
+    const sb = this.supabase;
+    const plan = this.state.plans.find((p) => p.id === planId);
+    if (!sb || !plan) return;
+    const progress = { ...plan.progress, [key]: !plan.progress?.[key] };
+    this.state.plans = this.state.plans.map((p) => (p.id === planId ? { ...p, progress } : p));
+    this.emit('child-changed');
+    await sb.from('child_plans').update({ progress }).eq('id', planId);
+  }
+
+  static getSessionNotes(childId?: string): SessionNote[] {
+    return childId ? this.state.notes.filter((n) => n.child_id === childId) : this.state.notes;
+  }
+
+  static rememberNote(note: SessionNote) {
+    this.state.notes = [note, ...this.state.notes.filter((n) => n.id !== note.id)];
+    this.emit('child-changed');
+  }
+
+  static async setNoteShared(id: string, shared: boolean) {
+    const sb = this.supabase;
+    if (!sb) return;
+    const { error } = await sb.from('session_notes').update({ shared_with_parent: shared }).eq('id', id);
+    if (error) throw new Error(error.message);
+    this.state.notes = this.state.notes.map((n) => (n.id === id ? { ...n, shared_with_parent: shared } : n));
+    this.emit('child-changed');
+  }
+
+  static getHomework(childId?: string): Homework[] {
+    return childId ? this.state.homework.filter((h) => h.child_id === childId) : this.state.homework;
+  }
+
+  static getHomeworkById(id: string): Homework | null {
+    return this.state.homework.find((h) => h.id === id) || null;
+  }
+
+  static rememberHomework(hw: Homework) {
+    this.state.homework = [hw, ...this.state.homework.filter((h) => h.id !== hw.id)];
+    this.emit('child-changed');
+  }
+
+  static async updateHomework(id: string, patch: Partial<Pick<Homework, 'items' | 'status' | 'completed_at'>>) {
+    const sb = this.supabase;
+    if (!sb) return;
+    const { data, error } = await sb.from('homework').update(patch).eq('id', id).select('*').single();
+    if (error) throw new Error(error.message);
+    this.rememberHomework(data as Homework);
+  }
+
+  static async deleteHomework(id: string) {
+    const sb = this.supabase;
+    if (!sb) return;
+    await sb.from('homework').delete().eq('id', id);
+    this.state.homework = this.state.homework.filter((h) => h.id !== id);
+    this.emit('child-changed');
   }
 
   // ------------------------------------------------------------------ voice

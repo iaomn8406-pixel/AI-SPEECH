@@ -9,6 +9,8 @@ import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { isValidVideoUrl, resolveVideoSource } from '@/lib/video-url';
+import SessionNoteRecorder from '@/components/specialist/SessionNoteRecorder';
+import HomeworkCard from '@/components/parent/HomeworkCard';
 import type { Child, ChildGoal } from '@/types/models';
 import {
   Stethoscope,
@@ -417,6 +419,10 @@ function ChildPanel({ child, onLocked }: { child: Child; onLocked: (f: { key: st
           {error && <p className="text-xs text-rose-600 font-bold">{error}</p>}
         </div>
       </div>
+
+      <SessionNoteRecorder child={child} onLocked={() => onLocked({ key: 'spec_ai_assistant', name: 'المساعد السريري الذكي' })} />
+
+      <HomeworkCard child={child} compact />
 
       {/* Goals */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4">

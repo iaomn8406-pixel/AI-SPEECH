@@ -21,6 +21,7 @@ export default function NewChildPage() {
   const [comprehensionLevel, setComprehensionLevel] = useState(3);
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const createdRef = React.useRef('');
   const [error, setError] = useState('');
 
   const avatars = ['🦁', '🌸', '🐻', '🚀', '🐬', '⭐', '🦊', '🎨'];
@@ -31,7 +32,7 @@ export default function NewChildPage() {
     setError('');
     setSaving(true);
     try {
-    await DemoStore.addChild({
+    const created = await DemoStore.addChild({
       name: name.trim(),
       avatar,
       date_of_birth: dateOfBirth,
@@ -50,6 +51,7 @@ export default function NewChildPage() {
       social_level: 3,
       parent_notes: parentNotes,
     });
+    createdRef.current = created.id;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر حفظ الملف');
       setSaving(false);
@@ -58,7 +60,8 @@ export default function NewChildPage() {
 
     setIsSaved(true);
     setTimeout(() => {
-      window.location.href = '/parent';
+      // بعد إضافة الطفل مباشرة: التقييم المبدئي وخطة 4 أسابيع
+      window.location.href = `/parent/assessment?child=${createdRef.current}`;
     }, 900);
   };
 

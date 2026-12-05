@@ -8,6 +8,7 @@ import Footer from '@/components/layout/Footer';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import NoChildState from '@/components/parent/NoChildState';
+import SharedNotes from '@/components/parent/SharedNotes';
 import { Child, SessionResult } from '@/types/models';
 import { 
   TrendingUp, 
@@ -53,6 +54,8 @@ export default function ProgressPage() {
         <Sidebar />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-8 overflow-x-hidden">
+          <SharedNotes childId={activeChild.id} />
+
           <a
             href={`/parent/report?child=${activeChild.id}`}
             className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-indigo-100 hover:border-indigo-300 transition-colors"
