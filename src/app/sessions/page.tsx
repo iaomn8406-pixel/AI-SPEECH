@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
-import BannerArt from '@/components/common/BannerArt';
+import PageHero from '@/components/common/PageHero';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
@@ -47,24 +47,18 @@ export default function SessionsCatalogPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
         
         {/* Header Banner */}
-        <div className="relative isolate overflow-hidden min-h-[300px] md:min-h-[260px] bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-900 text-white p-6 sm:p-10 rounded-3xl shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <BannerArt name="sessions" tone="dark" />
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-yellow-300">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>مكتبة المنهج التفاعلي المتكامل</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black">جلسات التخاطب والتعلم التفاعلية</h1>
-            <p className="text-xs sm:text-sm text-indigo-200 max-w-xl leading-relaxed">
-              اختر الجلسة المناسبة لاحتياج طفلك للبدء في تدريب ممتع بالصوت والصورة والشخصيات الكرتونية التشجيعية.
-            </p>
-          </div>
-
-          <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 shrink-0 text-center">
-            <p className="text-xs text-indigo-100 font-bold">إجمالي الجلسات الجاهزة</p>
-            <p className="text-2xl sm:text-3xl font-black text-yellow-300">{sessions.length}+ جلسات</p>
-          </div>
-        </div>
+        <PageHero
+          art="sessions"
+          tone="indigo"
+          fallback="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-900"
+          badge={<><Sparkles className="w-3.5 h-3.5 text-yellow-300" /> مكتبة المنهج التفاعلي</>}
+          title="جلسات التخاطب والتعلم التفاعلية"
+          description="اختر الجلسة المناسبة لطفلك وابدأ تدريب ممتع بالصوت والصورة، والذكاء الاصطناعي بيسمع نطقه ويشجعه."
+        >
+          <span className="bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2 rounded-2xl text-sm font-black">
+            <span className="text-yellow-300">{sessions.length}</span> جلسة جاهزة
+          </span>
+        </PageHero>
 
         {/* Filters & Search Bar */}
         <div className="bg-white p-4 sm:p-6 rounded-3xl border border-gray-200 shadow-xs space-y-4">

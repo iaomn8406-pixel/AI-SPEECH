@@ -364,6 +364,10 @@ export interface SpecialistDirectoryEntry {
   followers_count: number;
   children_count: number;
   videos_count: number;
+  avg_rating: number | null;
+  reviews_count: number;
+  has_booking: boolean;
+  min_price: number | null;
 }
 
 export type Audience = 'parent' | 'specialist';
@@ -505,4 +509,105 @@ export interface Homework {
   due_date: string | null;
   created_at: string;
   completed_at: string | null;
+}
+
+// ======================= المرحلة 3 =======================
+export interface Availability {
+  id: string;
+  specialist_id: string;
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  slot_minutes: number;
+  price_egp: number;
+  is_active: boolean;
+}
+
+export interface Booking {
+  id: string;
+  specialist_id: string;
+  parent_id: string;
+  child_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  price_egp: number;
+  commission_egp: number;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'rejected';
+  payment_method: string | null;
+  payment_reference: string | null;
+  payout_status: 'unpaid' | 'paid';
+  room_key: string;
+  notes: string | null;
+  created_at: string;
+  specialist_name: string;
+  parent_name: string;
+  child_name: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface Conversation {
+  other_id: string;
+  other_name: string;
+  other_role: UserRole;
+  last_body: string;
+  last_at: string;
+  unread: number;
+}
+
+export interface Review {
+  id: string;
+  specialist_id: string;
+  parent_id: string;
+  author_name: string;
+  rating: number;
+  comment: string | null;
+  reply: string | null;
+  is_hidden: boolean;
+  created_at: string;
+}
+
+export interface Course {
+  id: string;
+  specialist_id: string;
+  author_name: string;
+  title: string;
+  description: string;
+  price_egp: number;
+  cover_emoji: string;
+  is_published: boolean;
+  is_hidden: boolean;
+  created_at: string;
+}
+
+export interface CourseLesson {
+  id: string;
+  course_id: string;
+  title: string;
+  description: string;
+  video_url: string;
+  sort_order: number;
+  is_free_preview: boolean;
+}
+
+export interface Enrollment {
+  id: string;
+  course_id: string;
+  user_id: string;
+  status: 'pending' | 'active' | 'rejected' | 'cancelled';
+  amount: number;
+  commission_egp: number;
+  payment_method: string | null;
+  payment_reference: string | null;
+  created_at: string;
+  course_title: string;
+  user_name: string;
+  specialist_id: string;
 }

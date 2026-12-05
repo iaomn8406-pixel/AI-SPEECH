@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
-import BannerArt from '@/components/common/BannerArt';
+import PageHero from '@/components/common/PageHero';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import FollowButton from '@/components/common/FollowButton';
@@ -48,26 +48,22 @@ export default function SpecialistsPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-10">
-        <div className="relative isolate overflow-hidden min-h-[300px] md:min-h-[260px] bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white p-6 sm:p-10 rounded-3xl shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <BannerArt name="specialists" tone="emerald" />
-          <div className="space-y-3 z-10">
-            <div className="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3.5 py-1.5 rounded-full text-xs font-black">
-              <Stethoscope className="w-3.5 h-3.5" />
-              <span>دليل أخصائيي النطق والتخاطب</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black">تابع أخصائي طفلك واستفد من نصائحه</h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90 max-w-xl leading-relaxed">
-              تابع الأخصائي عشان يوصلك إشعار بكل فيديو ونصيحة جديدة، أو استخدم كود العيادة عشان يتابع تقدم طفلك بنفسه.
-            </p>
-          </div>
+        <PageHero
+          art="specialists"
+          tone="emerald"
+          fallback="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900"
+          badge={<><Stethoscope className="w-3.5 h-3.5 text-emerald-300" /> دليل أخصائيي النطق والتخاطب</>}
+          title="تابع أخصائي طفلك واستفد من نصائحه"
+          description="تابع الأخصائي عشان يوصلك إشعار بكل فيديو ونصيحة جديدة، أو استخدم كود العيادة عشان يتابع تقدم طفلك بنفسه."
+        >
           <Link
             href="/videos"
-            className="z-10 px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-2xl border border-white/20 flex items-center gap-2"
+            className="px-5 py-2.5 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-bold text-sm rounded-2xl border border-white/20 flex items-center gap-2"
           >
             <Video className="w-4 h-4 text-yellow-300" />
             <span>فيديوهات الأخصائيين</span>
           </Link>
-        </div>
+        </PageHero>
 
         {!loggedIn && ready && (
           <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

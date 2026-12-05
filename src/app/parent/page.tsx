@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
-import BannerArt from '@/components/common/BannerArt';
+import PageHero from '@/components/common/PageHero';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
 import Footer from '@/components/layout/Footer';
-import MascotAvatar from '@/components/child/MascotAvatar';
+import Link from 'next/link';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import NoChildState from '@/components/parent/NoChildState';
@@ -79,43 +79,29 @@ export default function ParentDashboardPage() {
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-x-hidden">
           
           {/* Welcome & Child Hero Card */}
-          <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 relative isolate overflow-hidden min-h-[300px] md:min-h-[260px]">
-            <BannerArt name="parent-dashboard" />
-            <div className="relative z-10 space-y-3 text-center md:text-right">
-              <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-3.5 py-1 rounded-full text-xs font-bold text-yellow-300">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>لوحة متابعة البطل</span>
-              </div>
-              <h1 className="text-2xl sm:text-4xl font-black">
-                أهلاً بك في رحلة تطور {activeChild.name}! 🌟
-              </h1>
-              <p className="text-xs sm:text-sm text-indigo-100 max-w-xl leading-relaxed">
-                {activeChild.description}
-              </p>
-              
-              <div className="pt-2 flex flex-wrap gap-2 justify-center md:justify-start">
-                <a
-                  href="/sessions"
-                  className="px-5 py-2.5 bg-white text-indigo-900 font-extrabold text-xs sm:text-sm rounded-xl shadow-md hover:bg-yellow-300 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
-                >
-                  <PlayCircle className="w-4 h-4 text-indigo-600" />
-                  <span>بدء جلسة اليوم المقترحة</span>
-                </a>
-                <a
-                  href="/parent/consultation"
-                  className="px-4 py-2.5 bg-white/20 hover:bg-white/30 text-white font-bold text-xs sm:text-sm rounded-xl backdrop-blur-md transition-all flex items-center gap-1.5"
-                >
-                  <Bot className="w-4 h-4 text-yellow-300" />
-                  <span>استشارة AI حول {activeChild.name}</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Mascot Avatar in Hero */}
-            <div className="shrink-0 relative z-10">
-              <MascotAvatar state="idle" size="md" />
-            </div>
-          </div>
+          <PageHero
+            art="parent-dashboard"
+            tone="purple"
+            fallback="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500"
+            badge={<><Sparkles className="w-3.5 h-3.5 text-yellow-300" /> لوحة متابعة البطل</>}
+            title={<>أهلاً بك في رحلة {activeChild.avatar} {activeChild.name}!</>}
+            description={activeChild.description || activeChild.primary_issue}
+          >
+            <Link
+              href="/sessions"
+              className="px-5 py-2.5 bg-white text-indigo-900 font-extrabold text-sm rounded-xl shadow-md hover:bg-yellow-300 transition-colors flex items-center gap-2"
+            >
+              <PlayCircle className="w-4 h-4 text-indigo-600" />
+              <span>جلسة النهارده</span>
+            </Link>
+            <Link
+              href="/parent/consultation"
+              className="px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-sm rounded-xl backdrop-blur-md transition-colors flex items-center gap-1.5"
+            >
+              <Bot className="w-4 h-4 text-yellow-300" />
+              <span>استشر عن {activeChild.name}</span>
+            </Link>
+          </PageHero>
 
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">

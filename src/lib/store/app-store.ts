@@ -879,6 +879,9 @@ export class AppStore {
       followers_count: Number(s.followers_count),
       children_count: Number(s.children_count),
       videos_count: Number(s.videos_count),
+      avg_rating: s.avg_rating === null ? null : Number(s.avg_rating),
+      reviews_count: Number(s.reviews_count || 0),
+      min_price: s.min_price === null ? null : Number(s.min_price),
     }));
   }
 

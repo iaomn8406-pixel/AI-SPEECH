@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
-import BannerArt from '@/components/common/BannerArt';
+import PageHero from '@/components/common/PageHero';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import { AppStore } from '@/lib/store/app-store';
@@ -67,20 +67,14 @@ export default function VideosPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <div className="relative isolate overflow-hidden min-h-[300px] md:min-h-[260px] bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-10 rounded-3xl shadow-xl">
-          <BannerArt name="videos" tone="dark" />
-          <div className="space-y-3 relative z-10 max-w-2xl">
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-black text-pink-200">
-              <Video className="w-3.5 h-3.5" />
-              مكتبة فيديوهات الأخصائيين
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black">تمارين عملية تطبقها مع طفلك في البيت</h1>
-            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
-              فيديوهات من أخصائيين معتمدين. تابع الأخصائي المفضل لك عشان يوصلك إشعار بكل فيديو جديد، وتشوف الفيديوهات الخاصة بمتابعيه.
-            </p>
-          </div>
-          <div className="absolute -left-16 -bottom-16 w-72 h-72 bg-pink-500/10 rounded-full blur-3xl pointer-events-none" />
-        </div>
+        <PageHero
+          art="videos"
+          tone="purple"
+          fallback="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900"
+          badge={<><Video className="w-3.5 h-3.5 text-pink-200" /> مكتبة فيديوهات الأخصائيين</>}
+          title="تمارين عملية تطبقها مع طفلك في البيت"
+          description="فيديوهات من أخصائيين معتمدين. تابع الأخصائي المفضل لك عشان يوصلك إشعار بكل فيديو جديد."
+        />
 
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
           <div className="inline-flex bg-white border border-gray-200 p-1 rounded-xl text-xs font-bold self-start">

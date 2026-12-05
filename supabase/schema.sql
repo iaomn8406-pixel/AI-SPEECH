@@ -66,6 +66,12 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and not is_suspended);
 $$;
 
+-- هل الحساب ده أخصائي فعّال؟ (security definer لأن ولي الأمر مش بيشوف profiles الأخصائيين)
+create or replace function public.is_specialist(p_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = p_id and role = 'specialist' and not is_suspended);
+$$;
+
 create or replace function public.my_role()
 returns text language sql stable security definer set search_path = public as $$
   select role from public.profiles where id = auth.uid();
@@ -325,6 +331,114 @@ create table if not exists public.homework (
   completed_at timestamptz
 );
 create index if not exists idx_homework_child on public.homework(child_id, created_at desc);
+
+-- =========================================================================
+-- 3c) المرحلة 3: الحجوزات، الشات، التقييمات، الكورسات
+-- =========================================================================
+create table if not exists public.specialist_availability (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  weekday int not null check (weekday between 0 and 6), -- 0 = الأحد (توقيت القاهرة)
+  start_time time not null,
+  end_time time not null,
+  slot_minutes int not null default 45 check (slot_minutes between 15 and 180),
+  price_egp numeric(10, 2) not null default 0 check (price_egp >= 0),
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (end_time > start_time)
+);
+create index if not exists idx_availability_spec on public.specialist_availability(specialist_id, weekday);
+
+create table if not exists public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null references public.profiles(id) on delete cascade,
+  parent_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  child_id uuid references public.children(id) on delete set null,
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  price_egp numeric(10, 2) not null default 0,
+  commission_percent numeric(5, 2) not null default 0,
+  commission_egp numeric(10, 2) not null default 0,
+  status text not null default 'pending' check (status in ('pending', 'confirmed', 'completed', 'cancelled', 'rejected')),
+  payment_method text,
+  payment_reference text,
+  payout_status text not null default 'unpaid' check (payout_status in ('unpaid', 'paid')),
+  room_key uuid not null default gen_random_uuid(),
+  notes text,
+  cancel_reason text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_bookings_spec on public.bookings(specialist_id, starts_at);
+create index if not exists idx_bookings_parent on public.bookings(parent_id, starts_at);
+-- مستحيل نفس الميعاد يتحجز مرتين
+create unique index if not exists bookings_slot_unique on public.bookings(specialist_id, starts_at)
+  where status in ('pending', 'confirmed', 'completed');
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (length(body) between 1 and 4000),
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (sender_id <> recipient_id)
+);
+create index if not exists idx_messages_pair on public.messages(sender_id, recipient_id, created_at desc);
+create index if not exists idx_messages_recipient on public.messages(recipient_id, read_at);
+
+create table if not exists public.specialist_reviews (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null references public.profiles(id) on delete cascade,
+  parent_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  author_name text not null default '',
+  rating int not null check (rating between 1 and 5),
+  comment text check (length(comment) <= 2000),
+  reply text check (length(reply) <= 2000),
+  is_hidden boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (specialist_id, parent_id)
+);
+
+create table if not exists public.courses (
+  id uuid primary key default gen_random_uuid(),
+  specialist_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  author_name text not null default '',
+  title text not null check (length(title) between 3 and 160),
+  description text not null default '',
+  price_egp numeric(10, 2) not null default 0 check (price_egp >= 0),
+  cover_emoji text not null default '🎓',
+  is_published boolean not null default false,
+  is_hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.course_lessons (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  video_url text not null,
+  sort_order int not null default 0,
+  is_free_preview boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_lessons_course on public.course_lessons(course_id, sort_order);
+
+create table if not exists public.course_enrollments (
+  id uuid primary key default gen_random_uuid(),
+  course_id uuid not null references public.courses(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'active', 'rejected', 'cancelled')),
+  amount numeric(10, 2) not null default 0,
+  commission_egp numeric(10, 2) not null default 0,
+  payment_method text,
+  payment_reference text,
+  payout_status text not null default 'unpaid' check (payout_status in ('unpaid', 'paid')),
+  created_at timestamptz not null default now(),
+  unique (course_id, user_id)
+);
 
 create table if not exists public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
@@ -617,6 +731,276 @@ alter table public.usage_logs drop column if exists duration_ms;
 alter table public.usage_logs drop column if exists cost_estimate;
 create index if not exists idx_usage_user on public.usage_logs(user_id, task_type, created_at);
 
+-- ===================== المرحلة 3: دوال وحماية =====================
+create or replace function public.commission_percent()
+returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce((select (value #>> '{}')::numeric from public.platform_settings where key = 'commission_percent'), 15);
+$$;
+
+-- هل في علاقة بين الشخصين تسمح بالشات؟ (طفل مرتبط، ربط بكود، حجز، كورس، أو أدمن)
+create or replace function public.can_message(p_other uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and p_other <> auth.uid() and (
+    public.is_admin()
+    or exists (select 1 from public.profiles where id = p_other and role = 'admin')
+    or exists (select 1 from public.children c where (c.parent_id = auth.uid() and c.specialist_id = p_other) or (c.parent_id = p_other and c.specialist_id = auth.uid()))
+    or exists (select 1 from public.profiles p where (p.id = auth.uid() and p.linked_specialist_id = p_other) or (p.id = p_other and p.linked_specialist_id = auth.uid()))
+    or exists (select 1 from public.bookings b where (b.parent_id = auth.uid() and b.specialist_id = p_other) or (b.parent_id = p_other and b.specialist_id = auth.uid()))
+    or exists (select 1 from public.course_enrollments e join public.courses c on c.id = e.course_id
+               where (e.user_id = auth.uid() and c.specialist_id = p_other) or (e.user_id = p_other and c.specialist_id = auth.uid()))
+  );
+$$;
+
+create or replace function public.mark_messages_read(p_other uuid)
+returns void language sql security definer set search_path = public as $$
+  update public.messages set read_at = now() where recipient_id = auth.uid() and sender_id = p_other and read_at is null;
+$$;
+
+-- قائمة المحادثات (آخر رسالة + عدد غير المقروء + اسم الطرف التاني)
+create or replace function public.my_conversations()
+returns table (other_id uuid, other_name text, other_role text, last_body text, last_at timestamptz, unread bigint)
+language sql stable security definer set search_path = public as $$
+  with mine as (
+    select case when sender_id = auth.uid() then recipient_id else sender_id end as other_id, body, created_at, sender_id, read_at
+      from public.messages where sender_id = auth.uid() or recipient_id = auth.uid()
+  ), last as (
+    select distinct on (other_id) other_id, body, created_at from mine order by other_id, created_at desc
+  )
+  select l.other_id, p.full_name, p.role, l.body, l.created_at,
+         (select count(*) from mine m where m.other_id = l.other_id and m.sender_id = l.other_id and m.read_at is null)
+    from last l join public.profiles p on p.id = l.other_id
+   order by l.created_at desc;
+$$;
+
+-- الأشخاص اللي أقدر أكلمهم (لبدء محادثة جديدة)
+create or replace function public.my_contacts()
+returns table (id uuid, full_name text, role text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.full_name, p.role from public.profiles p
+   where p.id <> auth.uid() and not p.is_suspended and (
+     exists (select 1 from public.children c where (c.parent_id = auth.uid() and c.specialist_id = p.id) or (c.parent_id = p.id and c.specialist_id = auth.uid()))
+     or exists (select 1 from public.profiles me where me.id = auth.uid() and me.linked_specialist_id = p.id)
+     or p.linked_specialist_id = auth.uid()
+     or exists (select 1 from public.bookings b where (b.parent_id = auth.uid() and b.specialist_id = p.id) or (b.parent_id = p.id and b.specialist_id = auth.uid()))
+   )
+   order by p.full_name;
+$$;
+
+-- المواعيد المحجوزة للأخصائي (من غير تفاصيل الحجوزات)
+create or replace function public.specialist_busy_slots(p_specialist uuid, p_from timestamptz, p_to timestamptz)
+returns table (starts_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select b.starts_at from public.bookings b
+   where b.specialist_id = p_specialist and b.status in ('pending', 'confirmed', 'completed')
+     and b.starts_at >= p_from and b.starts_at < p_to;
+$$;
+grant execute on function public.specialist_busy_slots(uuid, timestamptz, timestamptz) to anon, authenticated;
+
+create or replace function public.booking_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_local timestamp;
+  v_av public.specialist_availability;
+  v_role text;
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null and not public.is_admin() then
+      new.parent_id := auth.uid();
+      new.status := 'pending';
+      new.payout_status := 'unpaid';
+    end if;
+    if new.starts_at <= now() + interval '1 hour' then raise exception 'اختار ميعاد بعد ساعة على الأقل من دلوقتي'; end if;
+    v_local := new.starts_at at time zone 'Africa/Cairo';
+    select * into v_av from public.specialist_availability a
+     where a.specialist_id = new.specialist_id and a.is_active
+       and a.weekday = extract(dow from v_local)::int
+       and v_local::time >= a.start_time
+       and (v_local::time + make_interval(mins => a.slot_minutes)) <= a.end_time
+       and (extract(epoch from (v_local::time - a.start_time)) / 60)::int % a.slot_minutes = 0
+     limit 1;
+    if v_av.id is null then raise exception 'الميعاد ده مش متاح عند الأخصائي'; end if;
+    if new.child_id is not null and not exists (select 1 from public.children c where c.id = new.child_id and c.parent_id = new.parent_id) then
+      new.child_id := null;
+    end if;
+    new.ends_at := new.starts_at + make_interval(mins => v_av.slot_minutes);
+    new.price_egp := v_av.price_egp;
+    new.commission_percent := public.commission_percent();
+    new.commission_egp := round(v_av.price_egp * public.commission_percent() / 100, 2);
+    if v_av.price_egp = 0 then new.status := 'confirmed'; end if;
+  elsif tg_op = 'UPDATE' then
+    if auth.uid() is not null and not public.is_admin() then
+      v_role := case when auth.uid() = old.specialist_id then 'specialist' when auth.uid() = old.parent_id then 'parent' end;
+      -- مفيش حد غير الأدمن يغيّر السعر أو الميعاد أو حالة التحويل
+      new.price_egp := old.price_egp; new.commission_egp := old.commission_egp; new.commission_percent := old.commission_percent;
+      new.starts_at := old.starts_at; new.ends_at := old.ends_at; new.payout_status := old.payout_status;
+      new.parent_id := old.parent_id; new.specialist_id := old.specialist_id; new.room_key := old.room_key;
+      if new.status is distinct from old.status then
+        if v_role = 'parent' and not (new.status = 'cancelled' and old.status in ('pending', 'confirmed')) then
+          raise exception 'غير مسموح';
+        end if;
+        if v_role = 'specialist' and not (
+          (new.status in ('completed', 'cancelled') and old.status = 'confirmed') or (new.status = 'rejected' and old.status = 'pending')
+        ) then
+          raise exception 'غير مسموح';
+        end if;
+      end if;
+    end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.booking_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_when text := to_char(new.starts_at at time zone 'Africa/Cairo', 'YYYY-MM-DD HH24:MI');
+begin
+  if tg_op = 'INSERT' then
+    insert into public.notifications (user_id, type, title, body, link)
+    values (new.specialist_id, 'booking', 'حجز جديد 📅', 'ميعاد ' || v_when || (case when new.status = 'pending' then ' — بانتظار تأكيد الدفع' else '' end), '/specialist?tab=bookings');
+  elsif new.status is distinct from old.status then
+    insert into public.notifications (user_id, type, title, body, link)
+    select uid, 'booking',
+           case new.status when 'confirmed' then 'تم تأكيد الحجز ✅' when 'cancelled' then 'تم إلغاء الحجز' when 'rejected' then 'تم رفض الحجز' when 'completed' then 'الجلسة اكتملت — قيّم الأخصائي ⭐' else 'تحديث في الحجز' end,
+           'ميعاد ' || v_when, case when uid = new.specialist_id then '/specialist?tab=bookings' else '/bookings' end
+      from unnest(array[new.parent_id, new.specialist_id]) as uid
+     where uid is distinct from auth.uid();
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.review_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.parent_id := coalesce(auth.uid(), new.parent_id);
+    select full_name into new.author_name from public.profiles where id = new.parent_id;
+    new.reply := null; new.is_hidden := false;
+    if auth.uid() is not null and not public.is_admin() and not exists (
+      select 1 from public.bookings b where b.parent_id = new.parent_id and b.specialist_id = new.specialist_id and b.status in ('confirmed', 'completed')
+      union all
+      select 1 from public.children c where c.parent_id = new.parent_id and c.specialist_id = new.specialist_id
+    ) then
+      raise exception 'التقييم متاح بعد جلسة أو متابعة مع الأخصائي';
+    end if;
+  elsif tg_op = 'UPDATE' and auth.uid() is not null and not public.is_admin() then
+    if auth.uid() = old.specialist_id then
+      new.rating := old.rating; new.comment := old.comment; new.is_hidden := old.is_hidden; -- الأخصائي يرد بس
+    else
+      new.reply := old.reply; new.is_hidden := old.is_hidden; -- ولي الأمر يعدّل تقييمه بس
+    end if;
+    new.specialist_id := old.specialist_id; new.parent_id := old.parent_id; new.author_name := old.author_name;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+create or replace function public.course_author()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and (not public.is_admin() or new.specialist_id is null) then new.specialist_id := auth.uid(); end if;
+  if tg_op = 'UPDATE' and auth.uid() is not null and not public.is_admin() then
+    new.specialist_id := old.specialist_id; new.is_hidden := old.is_hidden;
+  end if;
+  select full_name into new.author_name from public.profiles where id = new.specialist_id;
+  return new;
+end;
+$$;
+
+create or replace function public.enrollment_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_course public.courses;
+begin
+  if tg_op = 'INSERT' then
+    select * into v_course from public.courses where id = new.course_id and is_published and not is_hidden;
+    if v_course.id is null then raise exception 'الكورس غير متاح'; end if;
+    if auth.uid() is not null and not public.is_admin() then new.user_id := auth.uid(); end if;
+    new.amount := v_course.price_egp;
+    new.commission_egp := round(v_course.price_egp * public.commission_percent() / 100, 2);
+    new.status := case when v_course.price_egp = 0 then 'active' else 'pending' end;
+    new.payout_status := 'unpaid';
+  elsif tg_op = 'UPDATE' and auth.uid() is not null and not public.is_admin() then
+    -- المشترك يلغي طلبه المعلق بس، وصاحب الكورس يرفض
+    if new.status is distinct from old.status and not (
+      (auth.uid() = old.user_id and new.status = 'cancelled' and old.status = 'pending')
+      or (exists (select 1 from public.courses c where c.id = old.course_id and c.specialist_id = auth.uid()) and new.status = 'rejected' and old.status = 'pending')
+    ) then
+      raise exception 'غير مسموح';
+    end if;
+    new.amount := old.amount; new.commission_egp := old.commission_egp; new.payout_status := old.payout_status; new.user_id := old.user_id;
+  end if;
+  return new;
+end;
+$$;
+
+-- الحجوزات بأسماء الأطراف (لولي الأمر والأخصائي والأدمن)
+create or replace function public.my_bookings()
+returns table (
+  id uuid, specialist_id uuid, parent_id uuid, child_id uuid, starts_at timestamptz, ends_at timestamptz,
+  price_egp numeric, commission_egp numeric, status text, payment_method text, payment_reference text,
+  payout_status text, room_key uuid, notes text, created_at timestamptz,
+  specialist_name text, parent_name text, child_name text
+) language sql stable security definer set search_path = public as $$
+  select b.id, b.specialist_id, b.parent_id, b.child_id, b.starts_at, b.ends_at, b.price_egp, b.commission_egp, b.status,
+         b.payment_method, b.payment_reference, b.payout_status, b.room_key, b.notes, b.created_at,
+         s.full_name, p.full_name, c.name
+    from public.bookings b
+    join public.profiles s on s.id = b.specialist_id
+    join public.profiles p on p.id = b.parent_id
+    left join public.children c on c.id = b.child_id
+   where b.parent_id = auth.uid() or b.specialist_id = auth.uid() or public.is_admin()
+   order by b.starts_at desc
+   limit 500;
+$$;
+
+-- اشتراكات الكورسات بالأسماء (للمشترك وصاحب الكورس والأدمن)
+create or replace function public.my_enrollments()
+returns table (
+  id uuid, course_id uuid, user_id uuid, status text, amount numeric, commission_egp numeric,
+  payment_method text, payment_reference text, created_at timestamptz, course_title text, user_name text, specialist_id uuid
+) language sql stable security definer set search_path = public as $$
+  select e.id, e.course_id, e.user_id, e.status, e.amount, e.commission_egp, e.payment_method, e.payment_reference, e.created_at,
+         c.title, p.full_name, c.specialist_id
+    from public.course_enrollments e
+    join public.courses c on c.id = e.course_id
+    join public.profiles p on p.id = e.user_id
+   where e.user_id = auth.uid() or c.specialist_id = auth.uid() or public.is_admin()
+   order by e.created_at desc
+   limit 500;
+$$;
+
+-- الأدمن: المستحقات لكل أخصائي (حجوزات + كورسات مدفوعة) ناقص عمولة المنصة
+create or replace function public.admin_payouts()
+returns table (specialist_id uuid, full_name text, bookings_due numeric, courses_due numeric, commission_total numeric, items bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return query
+  select p.id, p.full_name,
+         coalesce((select sum(b.price_egp - b.commission_egp) from public.bookings b where b.specialist_id = p.id and b.status in ('confirmed', 'completed') and b.payout_status = 'unpaid'), 0),
+         coalesce((select sum(e.amount - e.commission_egp) from public.course_enrollments e join public.courses c on c.id = e.course_id where c.specialist_id = p.id and e.status = 'active' and e.payout_status = 'unpaid'), 0),
+         coalesce((select sum(b.commission_egp) from public.bookings b where b.specialist_id = p.id and b.status in ('confirmed', 'completed')), 0)
+           + coalesce((select sum(e.commission_egp) from public.course_enrollments e join public.courses c on c.id = e.course_id where c.specialist_id = p.id and e.status = 'active'), 0),
+         (select count(*) from public.bookings b where b.specialist_id = p.id and b.status in ('confirmed', 'completed') and b.payout_status = 'unpaid')
+           + (select count(*) from public.course_enrollments e join public.courses c on c.id = e.course_id where c.specialist_id = p.id and e.status = 'active' and e.payout_status = 'unpaid')
+    from public.profiles p where p.role = 'specialist';
+end;
+$$;
+
+create or replace function public.admin_mark_paid(p_specialist uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  update public.bookings set payout_status = 'paid' where specialist_id = p_specialist and status in ('confirmed', 'completed') and payout_status = 'unpaid';
+  update public.course_enrollments e set payout_status = 'paid' from public.courses c
+   where c.id = e.course_id and c.specialist_id = p_specialist and e.status = 'active' and e.payout_status = 'unpaid';
+end;
+$$;
+
 -- =========================================================================
 -- 5) Triggers
 -- =========================================================================
@@ -653,6 +1037,17 @@ drop trigger if exists post_likes_count on public.post_likes;
 create trigger post_likes_count after insert or delete on public.post_likes
   for each row execute function public.sync_like_count();
 
+drop trigger if exists bookings_guard on public.bookings;
+create trigger bookings_guard before insert or update on public.bookings for each row execute function public.booking_guard();
+drop trigger if exists bookings_notify on public.bookings;
+create trigger bookings_notify after insert or update on public.bookings for each row execute function public.booking_notify();
+drop trigger if exists reviews_guard on public.specialist_reviews;
+create trigger reviews_guard before insert or update on public.specialist_reviews for each row execute function public.review_guard();
+drop trigger if exists courses_author on public.courses;
+create trigger courses_author before insert or update on public.courses for each row execute function public.course_author();
+drop trigger if exists enrollments_guard on public.course_enrollments;
+create trigger enrollments_guard before insert or update on public.course_enrollments for each row execute function public.enrollment_guard();
+
 drop trigger if exists subscriptions_guard on public.subscriptions;
 create trigger subscriptions_guard before insert or update on public.subscriptions
   for each row execute function public.subscription_guard();
@@ -662,15 +1057,21 @@ create trigger subscriptions_guard before insert or update on public.subscriptio
 -- =========================================================================
 
 -- دليل الأخصائيين العام (من غير إيميلات أو تليفونات)
+drop function if exists public.list_specialists();
 create or replace function public.list_specialists()
 returns table (
   id uuid, full_name text, specialization text, clinic_name text, bio text, avatar_url text,
-  promo_code text, is_verified boolean, followers_count bigint, children_count bigint, videos_count bigint
+  promo_code text, is_verified boolean, followers_count bigint, children_count bigint, videos_count bigint,
+  avg_rating numeric, reviews_count bigint, has_booking boolean, min_price numeric
 ) language sql stable security definer set search_path = public as $$
   select p.id, p.full_name, p.specialization, p.clinic_name, p.bio, p.avatar_url, p.promo_code, p.is_verified,
          (select count(*) from public.follows f where f.specialist_id = p.id),
          (select count(*) from public.children c where c.specialist_id = p.id),
-         (select count(*) from public.videos v where v.specialist_id = p.id and not v.is_hidden)
+         (select count(*) from public.videos v where v.specialist_id = p.id and not v.is_hidden),
+         (select round(avg(r.rating)::numeric, 1) from public.specialist_reviews r where r.specialist_id = p.id and not r.is_hidden),
+         (select count(*) from public.specialist_reviews r where r.specialist_id = p.id and not r.is_hidden),
+         exists (select 1 from public.specialist_availability a where a.specialist_id = p.id and a.is_active),
+         (select min(a.price_egp) from public.specialist_availability a where a.specialist_id = p.id and a.is_active)
     from public.profiles p
    where p.role = 'specialist' and not p.is_suspended
    order by p.is_verified desc, p.created_at;
@@ -844,6 +1245,13 @@ alter table public.message_log enable row level security;
 alter table public.child_plans enable row level security;
 alter table public.session_notes enable row level security;
 alter table public.homework enable row level security;
+alter table public.specialist_availability enable row level security;
+alter table public.bookings enable row level security;
+alter table public.messages enable row level security;
+alter table public.specialist_reviews enable row level security;
+alter table public.courses enable row level security;
+alter table public.course_lessons enable row level security;
+alter table public.course_enrollments enable row level security;
 
 -- حذف السياسات القديمة قبل إعادة إنشائها
 do $$
@@ -915,7 +1323,7 @@ create policy follows_select on public.follows for select using (
   follower_id = auth.uid() or specialist_id = auth.uid() or public.is_admin()
 );
 create policy follows_insert on public.follows for insert with check (
-  follower_id = auth.uid() and exists (select 1 from public.profiles p where p.id = specialist_id and p.role = 'specialist')
+  follower_id = auth.uid() and public.is_specialist(specialist_id)
 );
 create policy follows_delete on public.follows for delete using (follower_id = auth.uid());
 
@@ -1020,6 +1428,52 @@ create policy homework_delete on public.homework for delete using (
   exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
 );
 
+-- availability: عامة للقراءة (عشان أي حد يشوف المواعيد)، والأخصائي يدير مواعيده
+create policy availability_select on public.specialist_availability for select using (true);
+create policy availability_write on public.specialist_availability for all
+  using (specialist_id = auth.uid() or public.is_admin())
+  with check ((specialist_id = auth.uid() and public.my_role() = 'specialist') or public.is_admin());
+
+-- bookings
+create policy bookings_select on public.bookings for select using (parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin());
+create policy bookings_insert on public.bookings for insert with check (
+  parent_id = auth.uid() and public.is_specialist(specialist_id)
+);
+create policy bookings_update on public.bookings for update using (parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin());
+
+-- messages
+create policy messages_select on public.messages for select using (sender_id = auth.uid() or recipient_id = auth.uid() or public.is_admin());
+create policy messages_insert on public.messages for insert with check (sender_id = auth.uid() and public.can_message(recipient_id));
+
+-- reviews: عامة للقراءة
+create policy reviews_select on public.specialist_reviews for select using (not is_hidden or parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin());
+create policy reviews_insert on public.specialist_reviews for insert with check (parent_id = auth.uid());
+create policy reviews_update on public.specialist_reviews for update using (parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin());
+create policy reviews_delete on public.specialist_reviews for delete using (parent_id = auth.uid() or public.is_admin());
+
+-- courses
+create policy courses_select on public.courses for select using ((is_published and not is_hidden) or specialist_id = auth.uid() or public.is_admin());
+create policy courses_insert on public.courses for insert with check (public.my_role() = 'specialist' or public.is_admin());
+create policy courses_update on public.courses for update using (specialist_id = auth.uid() or public.is_admin());
+create policy courses_delete on public.courses for delete using (specialist_id = auth.uid() or public.is_admin());
+
+create policy lessons_select on public.course_lessons for select using (
+  exists (select 1 from public.courses c where c.id = course_id and (c.specialist_id = auth.uid() or public.is_admin()))
+  or (is_free_preview and exists (select 1 from public.courses c where c.id = course_id and c.is_published and not c.is_hidden))
+  or exists (select 1 from public.course_enrollments e where e.course_id = course_lessons.course_id and e.user_id = auth.uid() and e.status = 'active')
+);
+create policy lessons_write on public.course_lessons for all
+  using (exists (select 1 from public.courses c where c.id = course_id and (c.specialist_id = auth.uid() or public.is_admin())))
+  with check (exists (select 1 from public.courses c where c.id = course_id and (c.specialist_id = auth.uid() or public.is_admin())));
+
+create policy enrollments_select on public.course_enrollments for select using (
+  user_id = auth.uid() or public.is_admin() or exists (select 1 from public.courses c where c.id = course_id and c.specialist_id = auth.uid())
+);
+create policy enrollments_insert on public.course_enrollments for insert with check (user_id = auth.uid());
+create policy enrollments_update on public.course_enrollments for update using (
+  user_id = auth.uid() or public.is_admin() or exists (select 1 from public.courses c where c.id = course_id and c.specialist_id = auth.uid())
+);
+
 -- message_log: الأدمن يشوفه بس، والكتابة من السيرفر (service role)
 create policy message_log_admin on public.message_log for select using (public.is_admin());
 
@@ -1028,12 +1482,25 @@ create policy usage_select on public.usage_logs for select using (user_id = auth
 create policy usage_insert on public.usage_logs for insert with check (user_id = auth.uid());
 
 -- صلاحيات تنفيذ الدوال
+revoke execute on function public.admin_payouts() from public, anon;
+revoke execute on function public.admin_mark_paid(uuid) from public, anon;
+grant execute on function public.admin_payouts() to authenticated;
+grant execute on function public.admin_mark_paid(uuid) to authenticated;
 revoke execute on function public.admin_stats() from public, anon;
 revoke execute on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.list_specialists() to anon, authenticated;
 grant execute on function public.check_promo_code(text) to anon, authenticated;
+
+-- الشات اللحظي: إضافة جدول الرسائل لـ Supabase Realtime
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'messages') then
+    execute 'alter publication supabase_realtime add table public.messages';
+  end if;
+end $$;
 
 -- =========================================================================
 -- 8) Storage: صور الذكاء الاصطناعي (الشرح بالصور في المكالمة + صور الجلسات)
@@ -1069,6 +1536,7 @@ insert into public.platform_settings (key, value) values
   ('image_provider', '"auto"'),
   ('image_model', '""'),
   ('online_payment_enabled', 'true'),
+  ('commission_percent', '15'),
   -- المكالمة اللحظية: auto = Gemini Live لو في مفتاح Gemini، وإلا OpenAI Realtime
   ('realtime_provider', '"auto"'),
   ('realtime_model_gemini', '"gemini-live-2.5-flash-preview"'),
@@ -1104,6 +1572,7 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('ai_assessment', 'parent', 'التقييم المبدئي وخطة 4 أسابيع', 'الذكاء الاصطناعي يقيّم طفلك ويعمل له خطة أسبوع بأسبوع', '🧭', true, 'تقييم شهرياً', 12),
   ('ai_homework', 'parent', 'واجب منزلي بالصور', 'واجب يومي بصور مرسومة مخصوص لطفلك', '🖍️', true, 'واجب شهرياً', 13),
   ('realtime_call', 'parent', 'المكالمة اللحظية', 'مكالمة صوتية فورية بدون أي تأخير، زي مكالمة حقيقية', '⚡', true, 'دقيقة يومياً', 14),
+  ('specialist_chat', 'parent', 'الشات مع الأخصائي', 'رسائل مباشرة مع أخصائي طفلك', '💬', false, null, 15),
   -- الأخصائي
   ('spec_children', 'specialist', 'إدارة حالات الأطفال', 'متابعة الأطفال المرتبطين بكودك وكتابة الملاحظات', '🗂️', false, 'حالة', 1),
   ('spec_goals', 'specialist', 'الأهداف العلاجية', 'إضافة واعتماد أهداف علاجية لكل طفل', '🎯', false, null, 2),
@@ -1111,7 +1580,10 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('spec_posts', 'specialist', 'نشر النصائح', 'نشر نصائح وتوجيهات تظهر في صفحة المتابعين', '📝', false, null, 4),
   ('spec_reports', 'specialist', 'تقارير PDF للطباعة', 'تقرير سريري جاهز للطباعة لكل طفل', '🖨️', false, null, 5),
   ('spec_ai_assistant', 'specialist', 'المساعد السريري الذكي', 'ملخص AI لتقدم الطفل واقتراح الخطة القادمة', '🧠', true, 'تحليل شهرياً', 6),
-  ('spec_featured', 'specialist', 'الظهور المميز في الدليل', 'ظهور اسمك في أول دليل الأخصائيين بعلامة مميزة', '⭐', false, null, 7)
+  ('spec_featured', 'specialist', 'الظهور المميز في الدليل', 'ظهور اسمك في أول دليل الأخصائيين بعلامة مميزة', '⭐', false, null, 7),
+  ('spec_bookings', 'specialist', 'الحجز الأونلاين والجلسات المرئية', 'أولياء الأمور يحجزوا مواعيدك والجلسة بالفيديو جوه المنصة', '📅', false, null, 8),
+  ('spec_courses', 'specialist', 'بيع الكورسات', 'اعمل كورسات مدفوعة من فيديوهاتك وبيعها على المنصة', '🎓', false, 'كورس', 9),
+  ('spec_chat', 'specialist', 'الشات مع أولياء الأمور', 'رسائل مباشرة مع أولياء أمور الأطفال اللي بتتابعهم', '💬', false, null, 10)
 on conflict (key) do nothing;
 
 insert into public.plans (id, audience, name_ar, description_ar, price_monthly_usd, price_yearly_usd, is_default, is_highlighted, sort_order) values
@@ -1186,7 +1658,19 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('spec-clinic', 'spec_posts', true, null),
   ('spec-clinic', 'spec_reports', true, null),
   ('spec-clinic', 'spec_ai_assistant', true, null),
-  ('spec-clinic', 'spec_featured', true, null)
+  ('spec-clinic', 'spec_featured', true, null),
+  ('spec-free', 'spec_bookings', true, null),
+  ('spec-free', 'spec_courses', false, null),
+  ('spec-free', 'spec_chat', true, null),
+  ('spec-pro', 'spec_bookings', true, null),
+  ('spec-pro', 'spec_courses', true, 3),
+  ('spec-pro', 'spec_chat', true, null),
+  ('spec-clinic', 'spec_bookings', true, null),
+  ('spec-clinic', 'spec_courses', true, null),
+  ('spec-clinic', 'spec_chat', true, null),
+  ('parent-free', 'specialist_chat', true, null),
+  ('parent-plus', 'specialist_chat', true, null),
+  ('parent-family', 'specialist_chat', true, null)
 on conflict (plan_id, feature_key) do nothing;
 
 -- =========================================================================

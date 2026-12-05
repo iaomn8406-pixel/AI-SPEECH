@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Navbar from '@/components/layout/Navbar';
-import BannerArt from '@/components/common/BannerArt';
+import PageHero from '@/components/common/PageHero';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
@@ -99,57 +99,57 @@ export default function SpecialistDashboardPage() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
         {/* Header */}
-        <div className="relative isolate overflow-hidden min-h-[300px] md:min-h-[260px] bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 text-white p-5 sm:p-8 rounded-3xl shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <BannerArt name="specialist-dashboard" tone="emerald" />
-          <div className="space-y-2 min-w-0">
-            <div className="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-200 border border-emerald-500/30 px-3 py-1 rounded-full text-xs font-bold">
-              <Stethoscope className="w-3.5 h-3.5" />
-              <span>{profile.is_verified ? 'أخصائي موثّق ✓' : 'بوابة الأخصائي'}</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black truncate">أهلاً {profile.full_name}</h1>
-            <p className="text-xs sm:text-sm text-emerald-100/80">{profile.specialization || 'أخصائي تخاطب'} {profile.clinic_name ? `• ${profile.clinic_name}` : ''}</p>
-            <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
-              <span className="bg-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                <Baby className="w-3.5 h-3.5" /> {children.length} طفل
+        <PageHero
+          art="specialist-dashboard"
+          tone="emerald"
+          fallback="bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900"
+          badge={<><Stethoscope className="w-3.5 h-3.5 text-emerald-300" /> {profile.is_verified ? 'أخصائي موثّق ✓' : 'بوابة الأخصائي'}</>}
+          title={<>أهلاً {profile.full_name}</>}
+          description={`${profile.specialization || 'أخصائي تخاطب'}${profile.clinic_name ? ` • ${profile.clinic_name}` : ''}`}
+        >
+          {[
+            [Baby, `${children.length} طفل`],
+            [Users, `${followersCount} متابع`],
+            [Video, `${myVideos.length} فيديو`],
+          ].map(([Icon, label], i) => {
+            const I = Icon as typeof Baby;
+            return (
+              <span key={i} className="bg-white/15 backdrop-blur-md border border-white/20 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <I className="w-3.5 h-3.5" /> {label as string}
               </span>
-              <span className="bg-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5" /> {followersCount} متابع
-              </span>
-              <span className="bg-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                <Video className="w-3.5 h-3.5" /> {myVideos.length} فيديو
-              </span>
-              <Link href="/account" className="bg-amber-400/20 text-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                <Crown className="w-3.5 h-3.5" /> باقتي
-              </Link>
-            </div>
-          </div>
+            );
+          })}
+          <Link href="/account" className="bg-amber-400/25 border border-amber-300/30 text-amber-100 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <Crown className="w-3.5 h-3.5" /> باقتي
+          </Link>
+        </PageHero>
 
-          <div className="w-full lg:w-auto bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl space-y-3">
-            <div>
-              <p className="text-[11px] text-emerald-200 font-bold">كود الدعوة الخاص بك</p>
-              <p dir="ltr" className="font-mono text-xl sm:text-2xl font-black text-yellow-300 tracking-wider text-right">
-                {profile.promo_code || '—'}
-              </p>
-              <p className="text-[10px] text-emerald-100/70">ولي الأمر يدخله وقت التسجيل فيرتبط طفله بك ويتابعك تلقائياً</p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => copy(profile.promo_code || '', 'code')}
-                className="flex-1 px-3 py-2 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copied === 'code' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copied === 'code' ? 'تم النسخ' : 'نسخ الكود'}
-              </button>
-              <button
-                type="button"
-                onClick={() => copy(inviteLink, 'link')}
-                className="flex-1 px-3 py-2 bg-white/15 hover:bg-white/25 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copied === 'link' ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                {copied === 'link' ? 'تم النسخ' : 'رابط الدعوة'}
-              </button>
-            </div>
+        {/* كود الدعوة — تحت البانر عشان الصورة تفضل ظاهرة */}
+        <div className="bg-white rounded-3xl border border-emerald-100 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-emerald-700 font-bold">كود الدعوة الخاص بك</p>
+            <p dir="ltr" className="font-mono text-xl sm:text-2xl font-black text-emerald-800 tracking-wider text-right">
+              {profile.promo_code || '—'}
+            </p>
+            <p className="text-[11px] text-gray-500">ولي الأمر يدخله وقت التسجيل فيرتبط طفله بك ويتابعك تلقائياً</p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => copy(profile.promo_code || '', 'code')}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {copied === 'code' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied === 'code' ? 'تم النسخ' : 'نسخ الكود'}
+            </button>
+            <button
+              type="button"
+              onClick={() => copy(inviteLink, 'link')}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {copied === 'link' ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+              {copied === 'link' ? 'تم النسخ' : 'رابط الدعوة'}
+            </button>
           </div>
         </div>
 
