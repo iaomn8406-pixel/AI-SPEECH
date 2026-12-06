@@ -24,6 +24,8 @@ export interface RealtimeHandlers {
   onTranscript?: (role: 'user' | 'assistant', text: string) => void;
   onTool?: (name: string, args: Record<string, unknown>) => void;
   onLevel?: (level: number) => void;
+  /** مستوى صوت سارة نفسها (لتحريك الشفايف): open = فتحة البق، wide = عرض البق */
+  onOutputLevel?: (open: number, wide: number) => void;
   onError?: (msg: string) => void;
 }
 
@@ -31,7 +33,10 @@ export interface RealtimeCall {
   start(): Promise<void>;
   stop(): void;
   setMuted(m: boolean): void;
-  sendText(text: string): void;
+  /** silent = رسالة داخلية لسارة متظهرش في الشات */
+  sendText(text: string, silent?: boolean): void;
+  /** فريم من كاميرا الطفل (JPEG base64) عشان سارة تشوفه */
+  sendVideoFrame(jpegBase64: string): void;
 }
 
 export function createRealtimeCall(session: RealtimeSession, h: RealtimeHandlers): RealtimeCall {
@@ -40,6 +45,30 @@ export function createRealtimeCall(session: RealtimeSession, h: RealtimeHandlers
 
 async function getMic() {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+}
+
+/** بيقيس صوت سارة الخارج ويحوله لحركة شفايف */
+function startOutputMeter(an: AnalyserNode, cb: ((open: number, wide: number) => void) | undefined) {
+  if (!cb) return null;
+  an.fftSize = 1024;
+  an.smoothingTimeConstant = 0.5;
+  const data = new Uint8Array(an.frequencyBinCount);
+  const hz = an.context.sampleRate / an.fftSize;
+  const band = (a: number, b: number) => {
+    let sum = 0;
+    const i0 = Math.floor(a / hz);
+    const i1 = Math.min(data.length - 1, Math.ceil(b / hz));
+    for (let i = i0; i <= i1; i++) sum += data[i];
+    return sum / Math.max(1, i1 - i0 + 1) / 255;
+  };
+  return setInterval(() => {
+    an.getByteFrequencyData(data);
+    const low = band(150, 900);
+    const high = band(1800, 4000);
+    const open = Math.max(0, Math.min(1, (low * 0.7 + high * 0.6 - 0.08) * 2.2));
+    const wide = Math.max(0, Math.min(1, high / (low + high + 0.001) * 1.8));
+    cb(open, wide);
+  }, 33);
 }
 
 function rms(buf: Float32Array) {
@@ -61,6 +90,8 @@ class GeminiLiveCall implements RealtimeCall {
   private ready = false;
   private userText = '';
   private botText = '';
+  private outNode: AudioNode | null = null;
+  private meter: ReturnType<typeof setInterval> | null = null;
 
   constructor(private s: RealtimeSession, private h: RealtimeHandlers) {}
 
@@ -71,6 +102,10 @@ class GeminiLiveCall implements RealtimeCall {
     this.outCtx = new Ctx();
     this.inCtx = new Ctx();
     await Promise.all([this.outCtx.resume(), this.inCtx.resume()]);
+    const an = this.outCtx.createAnalyser();
+    an.connect(this.outCtx.destination);
+    this.outNode = an;
+    this.meter = startOutputMeter(an, this.h.onOutputLevel);
 
     const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(this.s.token)}`;
     await new Promise<void>((resolve, reject) => {
@@ -205,7 +240,7 @@ class GeminiLiveCall implements RealtimeCall {
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(ctx.destination);
+    src.connect(this.outNode || ctx.destination);
     const at = Math.max(ctx.currentTime + 0.02, this.nextTime);
     src.start(at);
     this.nextTime = at + buf.duration;
@@ -233,14 +268,19 @@ class GeminiLiveCall implements RealtimeCall {
     this.muted = m;
   }
 
-  sendText(text: string) {
+  sendVideoFrame(jpegBase64: string) {
+    if (this.ready) this.send({ realtimeInput: { video: { data: jpegBase64, mimeType: 'image/jpeg' } } });
+  }
+
+  sendText(text: string, silent = false) {
     this.stopPlayback();
-    this.h.onTranscript?.('user', text);
+    if (!silent) this.h.onTranscript?.('user', text);
     this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } });
   }
 
   stop() {
     this.stopPlayback();
+    if (this.meter) clearInterval(this.meter);
     try {
       this.processor?.disconnect();
       this.ws?.close();
@@ -263,12 +303,18 @@ class OpenAIRealtimeCall implements RealtimeCall {
   private audio: HTMLAudioElement | null = null;
   private levelTimer: ReturnType<typeof setInterval> | null = null;
   private ctx: AudioContext | null = null;
+  private meter: ReturnType<typeof setInterval> | null = null;
+  private lastFrame: string | null = null;
+  private lastFrameSent = 0;
 
   constructor(private s: RealtimeSession, private h: RealtimeHandlers) {}
 
   async start() {
     this.h.onState?.('connecting');
     this.stream = await getMic();
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    this.ctx = new Ctx();
+    await this.ctx.resume().catch(() => undefined);
     const pc = new RTCPeerConnection();
     this.pc = pc;
     this.audio = new Audio();
@@ -276,6 +322,11 @@ class OpenAIRealtimeCall implements RealtimeCall {
     this.audio.setAttribute('playsinline', 'true');
     pc.ontrack = (e) => {
       if (this.audio) this.audio.srcObject = e.streams[0];
+      if (this.ctx && !this.meter) {
+        const an = this.ctx.createAnalyser();
+        this.ctx.createMediaStreamSource(e.streams[0]).connect(an);
+        this.meter = startOutputMeter(an, this.h.onOutputLevel);
+      }
     };
     pc.addTrack(this.stream.getAudioTracks()[0], this.stream);
     const dc = pc.createDataChannel('oai-events');
@@ -295,8 +346,6 @@ class OpenAIRealtimeCall implements RealtimeCall {
     await Promise.race([opened, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
 
     // مستوى صوت المايك للرسم
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.ctx = new Ctx();
     const an = this.ctx.createAnalyser();
     an.fftSize = 512;
     this.ctx.createMediaStreamSource(this.stream).connect(an);
@@ -318,6 +367,14 @@ class OpenAIRealtimeCall implements RealtimeCall {
     switch (ev.type) {
       case 'input_audio_buffer.speech_started':
         this.h.onState?.('user-speaking');
+        // صورة من الكاميرا مع كلام الطفل (مش أكتر من مرة كل ٤ ثواني)
+        if (this.lastFrame && Date.now() - this.lastFrameSent > 4000) {
+          this.lastFrameSent = Date.now();
+          this.send({
+            type: 'conversation.item.create',
+            item: { type: 'message', role: 'user', content: [{ type: 'input_image', image_url: `data:image/jpeg;base64,${this.lastFrame}` }] },
+          });
+        }
         break;
       case 'output_audio_buffer.started':
       case 'response.output_audio.delta':
@@ -356,14 +413,19 @@ class OpenAIRealtimeCall implements RealtimeCall {
     this.stream?.getAudioTracks().forEach((t) => (t.enabled = !m));
   }
 
-  sendText(text: string) {
-    this.h.onTranscript?.('user', text);
+  sendVideoFrame(jpegBase64: string) {
+    this.lastFrame = jpegBase64;
+  }
+
+  sendText(text: string, silent = false) {
+    if (!silent) this.h.onTranscript?.('user', text);
     this.send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
     this.send({ type: 'response.create' });
   }
 
   stop() {
     if (this.levelTimer) clearInterval(this.levelTimer);
+    if (this.meter) clearInterval(this.meter);
     try {
       this.dc?.close();
       this.pc?.close();

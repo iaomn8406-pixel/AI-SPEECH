@@ -5,7 +5,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // المايك مسموح للموقع نفسه (الجلسات الصوتية)، والكاميرا والموقع ممنوعين
-  { key: "Permissions-Policy", value: "microphone=(self), camera=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "microphone=(self), camera=(self), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 

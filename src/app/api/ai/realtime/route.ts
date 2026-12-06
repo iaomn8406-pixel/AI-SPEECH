@@ -21,6 +21,29 @@ const TOOLS = [
   { name: 'dismiss_image', description: 'Hide the picture after the child understood.', parameters: { type: 'object', properties: {} } },
 ];
 
+const EXPRESS_TOOL = {
+  name: 'express',
+  description:
+    'Change your animated face/body on the video call. Call it often and naturally while talking: clap when the child says something right, laugh/happy when they laugh, sad when they do not answer or seem upset (then encourage), nod/encourage while listening, thinking while a parent explains a problem, surprised, wave at hello/goodbye, shake for a gentle "not quite".',
+  parameters: {
+    type: 'object',
+    properties: {
+      emotion: { type: 'string', enum: ['happy', 'clap', 'laugh', 'sad', 'thinking', 'surprised', 'encourage', 'nod', 'wave', 'shake'] },
+    },
+    required: ['emotion'],
+  },
+};
+
+const AVATAR_RULES = `
+
+إنتي ظاهرة كشخصية متحركة (بنت محجبة) في مكالمة فيديو، ووشك بيتحرك مع كلامك.
+- استخدمي الأداة express كتير وبطبيعية عشان تعابيرك تبان: clap لما ينطق صح، laugh أو happy لما يضحك أو يفرح، sad لو ماجاوبش أو باين عليه الزعل وبعدها شجعيه، nod أو encourage وانتي بتسمعي، thinking لما حد يحكيلك مشكلة وانتي بتفكري في الحل، surprised للمفاجأة، wave في التحية والوداع، shake لـ"قربت، جرب تاني".
+- ماتقوليش أبداً إنك بتستدعي أداة؛ التعبير بيظهر على وشك لوحده.`;
+
+const CAMERA_RULES = `
+- الكاميرا مفتوحة وبيوصلك صور من قدامها. اتفاعلي مع اللي بتشوفيه بلطف (لو ماسك حاجة، لو بيضحك، لو مش باصص للشاشة نادي عليه).
+- ممنوع تعلقي على شكل جسمه أو ملامحه أو هدومه أو بيته أو أي حد تاني في الصورة، وماتطلبيش منه يوريكي أي حاجة شخصية.`;
+
 /** يجهز مكالمة لحظية: بيرجع توكن مؤقت (المفتاح الحقيقي عمره ما بيوصل للمتصفح) */
 export async function POST(req: NextRequest) {
   const ctx = await requireUser();
@@ -70,6 +93,14 @@ export async function POST(req: NextRequest) {
       '\n\nده مكالمة صوتية مباشرة مع ولي الأمر: رد بجمل قصيرة وطبيعية، ولو قاطعك اسكت واسمعه. ابدأ بتحية قصيرة.';
   }
 
+  const avatar = body.avatar !== false;
+  const camera = Boolean(body.camera);
+  if (avatar) {
+    instructions += AVATAR_RULES + (camera ? CAMERA_RULES : '');
+    if (mode === 'parent') instructions += '\n- في المكالمة دي اسمك "سارة" واتكلمي بصيغة المؤنث، ووانتي بتسمعي مشكلة ولي الأمر استخدمي thinking و nod.';
+  }
+  const tools = avatar ? [...TOOLS, EXPRESS_TOOL] : TOOLS;
+
   const pref = String(s.realtime_provider || 'auto');
   if (pref === 'off') return NextResponse.json({ error: 'المكالمة اللحظية متوقفة', fallback: true }, { status: 503 });
   const order: Array<'gemini' | 'openai'> = pref === 'openai' ? ['openai', 'gemini'] : pref === 'gemini' ? ['gemini', 'openai'] : ['gemini', 'openai'];
@@ -100,7 +131,7 @@ export async function POST(req: NextRequest) {
           model,
           voice: String(s.realtime_voice_gemini || 'Kore'),
           instructions,
-          tools: TOOLS,
+          tools,
           maxMinutes: remaining,
         });
       }
@@ -118,7 +149,7 @@ export async function POST(req: NextRequest) {
               input: { transcription: { model: 'gpt-4o-mini-transcribe', language: 'ar' }, turn_detection: { type: 'semantic_vad', eagerness: 'medium' } },
               output: { voice: String(s.realtime_voice_openai || 'marin') },
             },
-            tools: TOOLS.map((t) => ({ type: 'function', ...t })),
+            tools: tools.map((t) => ({ type: 'function', ...t })),
           },
         }),
       });

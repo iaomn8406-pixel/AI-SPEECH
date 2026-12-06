@@ -1,18 +1,22 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PhoneCall, PhoneOff, Mic, MicOff, MessageSquare, HelpCircle, Send, Loader2, X, Download, Check, ImageIcon } from 'lucide-react';
+import { PhoneCall, PhoneOff, Mic, MicOff, MessageSquare, HelpCircle, Send, Loader2, X, Download, Check, ImageIcon, Video, VideoOff } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { VoiceLoop, type LoopState } from '@/lib/voice/loop';
 import { MicListener, micErrorMessage } from '@/lib/voice/mic';
 import { createRealtimeCall, type RealtimeCall, type RealtimeState } from '@/lib/voice/realtime';
 import { downloadFile } from '@/lib/download';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
-import MascotAvatar from '@/components/child/MascotAvatar';
+import SaraAvatar from '@/components/avatar/SaraAvatar';
+import { createSignals, express } from '@/lib/avatar/signals';
+import { FaceTracker, captureFrame } from '@/lib/avatar/face-tracker';
 
 interface LiveCallSessionProps {
   onEndCall: () => void;
   sessionTopic?: string;
+  /** child = تدريب الطفل، parent = ولي الأمر بيستشير سارة في مشكلة */
+  mode?: 'child' | 'parent';
 }
 
 interface CallMessage {
@@ -30,11 +34,12 @@ const STATE_LABEL: Record<LoopState, string> = {
   speaking: 'سارة بتتكلم — قاطعها في أي وقت',
 };
 
-export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب' }: LiveCallSessionProps) {
+export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب', mode = 'child' }: LiveCallSessionProps) {
   const child = AppStore.getActiveChild();
-  const name = child?.name || 'بطل';
+  const isParent = mode === 'parent';
+  const name = isParent ? 'بيك' : child?.name || 'بطل';
   const status = AppStore.getAIStatus();
-  const [allowed] = useState(() => AppStore.canUse('live_call'));
+  const [allowed] = useState(() => AppStore.canUse(isParent ? 'ai_consultation' : 'live_call'));
   const [started, setStarted] = useState(false);
   const [loopState, setLoopState] = useState<LoopState>('idle');
   const [level, setLevel] = useState(0);
@@ -54,6 +59,18 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
   const historyRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
+  // الشخصية + الكاميرا
+  const signals = useRef(createSignals());
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const camStream = useRef<MediaStream | null>(null);
+  const tracker = useRef<FaceTracker | null>(null);
+  const frameTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [camOn, setCamOn] = useState(false);
+  const smileSince = useRef(0);
+  const lastSmileReact = useRef(0);
+  const quietSince = useRef(0);
+  const nudged = useRef(false);
+
   useEffect(() => {
     if (!started) return;
     const t = setInterval(() => setDuration((d) => d + 1), 1000);
@@ -69,9 +86,96 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       loopRef.current?.stop();
       rtRef.current?.stop();
       if (minuteTimer.current) clearInterval(minuteTimer.current);
+      stopCamera();
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+
+  // حالة المكالمة → الشخصية، ولو الطفل سكت كتير سارة تزعل شوية وبعدين تشجعه
+  useEffect(() => {
+    const sig = signals.current;
+    sig.speaking = loopState === 'speaking';
+    sig.listening = loopState === 'listening' || loopState === 'user-speaking';
+    if (loopState === 'listening') {
+      quietSince.current = performance.now();
+      nudged.current = false;
+    } else {
+      quietSince.current = 0;
+    }
+  }, [loopState]);
+
+  useEffect(() => {
+    if (!started) return;
+    const t = setInterval(() => {
+      if (!quietSince.current || nudged.current) return;
+      const quiet = performance.now() - quietSince.current;
+      if (quiet > 9000) {
+        nudged.current = true;
+        express(signals.current, 'sad', 2500);
+        if (rtRef.current && !isParent) {
+          setTimeout(() => rtRef.current?.sendText('(الطفل ساكت ومردش بقاله شوية — شجعيه بلطف وبسّطي السؤال)', true), 1800);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [started, isParent]);
+
+  const startCamera = async (): Promise<boolean> => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      camStream.current = stream;
+      const v = videoRef.current;
+      if (v) {
+        v.srcObject = stream;
+        await v.play().catch(() => undefined);
+        const tr = new FaceTracker(v, (r) => {
+          const sig = signals.current;
+          sig.faceSeen = r.present;
+          if (!r.present) return;
+          sig.gazeX = r.x;
+          sig.gazeY = r.y;
+          // لو الطفل ابتسم سارة تبتسمله
+          const now = performance.now();
+          if (r.smile > 0.5) {
+            if (!smileSince.current) smileSince.current = now;
+            if (now - smileSince.current > 450 && now - lastSmileReact.current > 7000 && !sig.speaking) {
+              lastSmileReact.current = now;
+              express(sig, r.smile > 0.75 ? 'laugh' : 'happy', 2500);
+            }
+          } else smileSince.current = 0;
+        });
+        tracker.current = tr;
+        tr.start().catch((e) => console.warn('face tracker unavailable', e));
+        frameTimer.current = setInterval(() => {
+          const f = videoRef.current && captureFrame(videoRef.current);
+          if (f) rtRef.current?.sendVideoFrame(f);
+        }, 1000);
+      }
+      setCamOn(true);
+      return true;
+    } catch {
+      setCamOn(false);
+      return false;
+    }
+  };
+
+  function stopCamera() {
+    tracker.current?.stop();
+    tracker.current = null;
+    if (frameTimer.current) clearInterval(frameTimer.current);
+    frameTimer.current = null;
+    camStream.current?.getTracks().forEach((t) => t.stop());
+    camStream.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    signals.current.faceSeen = false;
+    setCamOn(false);
+  }
+
+  const toggleCamera = async () => {
+    if (camOn) stopCamera();
+    else if (!(await startCamera())) setError('مش قادرين نفتح الكاميرا — اسمح بالكاميرا من إعدادات المتصفح.');
+  };
 
   const push = (m: CallMessage) => setMessages((prev) => [...prev, m]);
 
@@ -126,13 +230,13 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
 
   /** المكالمة اللحظية (Gemini Live / OpenAI Realtime) — لو فشلت نرجع للطريقة العادية */
   const tryRealtime = async (): Promise<boolean> => {
-    if (!status.realtime || !AppStore.canUse('realtime_call')) return false;
+    if (!status.realtime || !AppStore.canUse(isParent ? 'ai_consultation' : 'realtime_call')) return false;
     try {
       setLoopState('thinking');
       const res = await fetch('/api/ai/realtime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ childId: child?.id, topic: sessionTopic, mode: 'child' }),
+        body: JSON.stringify({ childId: child?.id, topic: sessionTopic, mode, avatar: true, camera: Boolean(camStream.current) }),
       });
       if (!res.ok) return false;
       const session = await res.json();
@@ -146,11 +250,16 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       const call = createRealtimeCall(session, {
         onState: (st) => setLoopState(stateMap[st]),
         onLevel: setLevel,
+        onOutputLevel: (open, wide) => {
+          signals.current.mouth = open;
+          signals.current.wide = wide;
+        },
         onError: setError,
         onTranscript: (role, text) => push({ id: `${role}-${Date.now()}-${Math.random()}`, sender: role === 'user' ? 'child' : 'specialist', text }),
         onTool: (name, args) => {
           if (name === 'show_image' && args.prompt) showImage(String(args.prompt), String(args.caption || ''));
           if (name === 'dismiss_image') setOverlay(null);
+          if (name === 'express' && args.emotion) express(signals.current, String(args.emotion));
         },
       });
       await call.start();
@@ -186,9 +295,18 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       setError('الجهاز أو المتصفح ده مش بيدعم المايكروفون. جرّب كروم أو سفاري.');
       return;
     }
+    // الكاميرا اختيارية: لو الطفل رفضها المكالمة بتكمل عادي
+    await startCamera();
     if (await tryRealtime()) {
       setStarted(true);
-      AppStore.logUsage('live_call', child?.id);
+      AppStore.logUsage(isParent ? 'ai_consultation' : 'live_call', child?.id);
+      express(signals.current, 'wave');
+      return;
+    }
+    if (isParent) {
+      setLoopState('idle');
+      setError('مكالمة الفيديو مع سارة مش متاحة دلوقتي — جرّب المحادثة الصوتية أو الكتابة.');
+      stopCamera();
       return;
     }
     const loop = new VoiceLoop({
@@ -206,6 +324,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     }
     loopRef.current = loop;
     setStarted(true);
+    express(signals.current, 'wave');
     AppStore.logUsage('live_call', child?.id);
     // أول تحية من سارة
     setLoopState('thinking');
@@ -214,6 +333,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
   };
 
   const endCall = () => {
+    stopCamera();
     loopRef.current?.stop();
     rtRef.current?.stop();
     if (minuteTimer.current) clearInterval(minuteTimer.current);
@@ -276,19 +396,37 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       <div className="flex-1 min-h-0 flex">
         {/* Stage */}
         <div className="flex-1 flex flex-col items-center justify-center p-4 text-center relative">
-          <div className="relative">
+          <div className="relative w-full max-w-[min(19rem,40dvh)] sm:max-w-[min(24rem,48dvh)]">
             <div
-              className={`absolute inset-0 -m-6 rounded-full blur-2xl transition-all duration-300 ${
-                speaking ? 'bg-pink-500/40 scale-110' : listening ? 'bg-emerald-400/25' : 'bg-indigo-500/20'
+              className={`absolute inset-0 -m-4 rounded-[2.5rem] blur-2xl transition-colors duration-300 ${
+                speaking ? 'bg-pink-500/35' : listening ? 'bg-emerald-400/25' : 'bg-indigo-500/20'
               }`}
-              style={{ transform: `scale(${1 + (loopState === 'user-speaking' ? level * 0.6 : 0)})` }}
+              aria-hidden
             />
-            <MascotAvatar state={speaking ? 'speaking' : listening ? 'listening' : 'idle'} size="xl" />
+            <div className="relative rounded-[2rem] overflow-hidden bg-gradient-to-b from-sky-100 via-indigo-50 to-pink-100 border border-white/20 shadow-2xl aspect-[20/23]">
+              <SaraAvatar signals={signals} className="absolute inset-0 w-full h-full" />
+              <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur text-[11px] font-bold flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${speaking ? 'bg-pink-400 animate-pulse' : listening ? 'bg-emerald-400' : 'bg-slate-300'}`} />
+                سارة
+              </span>
+            </div>
+            {/* كاميرا الطفل (صورة صغيرة في الركن) */}
+            <div
+              className={`absolute -bottom-3 -left-3 sm:-left-6 w-20 sm:w-28 aspect-[3/4] rounded-2xl overflow-hidden border-2 border-white/70 shadow-xl bg-slate-800 transition-opacity ${
+                camOn ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+            >
+              <video ref={videoRef} muted playsInline autoPlay className="w-full h-full object-cover -scale-x-100" />
+              <div className="absolute bottom-0 inset-x-0 h-1 bg-black/30">
+                <div className="h-full bg-emerald-400 transition-[width] duration-75" style={{ width: `${loopState === 'user-speaking' ? Math.round(level * 100) : 0}%` }} />
+              </div>
+            </div>
           </div>
 
           <p className="mt-8 text-base sm:text-lg font-black min-h-[1.75rem]" aria-live="polite">
-            {started ? STATE_LABEL[loopState] : `أهلاً ${name}! جاهز نتكلم مع سارة؟`}
+            {started ? STATE_LABEL[loopState] : isParent ? 'سارة جاهزة تسمعك — احكيلها اللي قلقك' : `أهلاً ${name}! جاهز نتكلم مع سارة؟`}
           </p>
+          {!started && <p className="text-xs text-indigo-200/80 mt-2 max-w-xs">هنطلب إذن الكاميرا عشان سارة تشوفك وتتفاعل معاك — تقدر ترفض وتكمّل بالصوت بس.</p>}
           {loopState === 'thinking' && <Loader2 className="w-5 h-5 animate-spin text-indigo-300 mt-2" />}
           {listening && (
             <div className="flex items-end gap-1 h-8 mt-3" aria-hidden>
@@ -297,7 +435,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
               ))}
             </div>
           )}
-          <p className="text-xs text-indigo-200/80 mt-3 max-w-sm">موضوع التدريب: {sessionTopic}</p>
+          {!isParent && started && <p className="text-xs text-indigo-200/80 mt-3 max-w-sm">موضوع التدريب: {sessionTopic}</p>}
           {error && <p className="mt-4 text-sm font-bold text-rose-300 max-w-sm">{error}</p>}
 
           {!started && (
@@ -426,7 +564,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
 
       {/* Controls */}
       {started && (
-        <div className="p-4 sm:p-6 flex items-center justify-center gap-4 sm:gap-6 border-t border-white/10 bg-black/30 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="p-4 sm:p-6 flex items-center justify-center gap-3 sm:gap-6 border-t border-white/10 bg-black/30 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={toggleMute}
@@ -437,11 +575,19 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
           </button>
           <button
             type="button"
+            onClick={toggleCamera}
+            aria-label={camOn ? 'قفل الكاميرا' : 'فتح الكاميرا'}
+            className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${camOn ? 'bg-white/15 hover:bg-white/25' : 'bg-rose-600'}`}
+          >
+            {camOn ? <Video className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
+          </button>
+          {!isParent && <button
+            type="button"
             onClick={() => sendText('أنا مش فاهم، ممكن تفهميني بصورة؟')}
             className="h-14 px-5 rounded-full bg-amber-400 text-slate-950 font-black flex items-center gap-2 active:scale-95 transition-transform"
           >
             <HelpCircle className="w-5 h-5" /> <span className="text-sm">مش فاهم</span>
-          </button>
+          </button>}
           <button type="button" onClick={endCall} aria-label="إنهاء المكالمة" className="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-900/50 active:scale-95 transition-transform">
             <PhoneOff className="w-7 h-7" />
           </button>

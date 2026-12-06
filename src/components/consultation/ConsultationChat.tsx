@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Bot, Send, Sparkles, User, ArrowLeft, Loader2, PlayCircle, HelpCircle, Mic, PhoneCall, PhoneOff, Square } from 'lucide-react';
+import { Bot, Send, Sparkles, User, ArrowLeft, Loader2, PlayCircle, HelpCircle, Mic, PhoneCall, PhoneOff, Square, Video } from 'lucide-react';
+import LiveCallSession from '@/components/session/LiveCallSession';
 import { VoiceLoop, type LoopState } from '@/lib/voice/loop';
 import { MicListener, recordOneUtterance, blobToBase64, micErrorMessage } from '@/lib/voice/mic';
 import { ConsultationMessage, Child } from '@/types/models';
@@ -17,6 +18,7 @@ export default function ConsultationChat() {
   const [activeChild, setActiveChild] = useState<Child | null>(null);
   const [errorText, setErrorText] = useState('');
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [videoCall, setVideoCall] = useState(false);
   const [quota, setQuota] = useState(() => DemoStore.checkFeature('ai_consultation'));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [voiceState, setVoiceState] = useState<LoopState | null>(null);
@@ -172,6 +174,8 @@ export default function ConsultationChat() {
     'بيخلط بين الحروف المتشابهة في القراءة زي الباء والتاء',
     'صعب عليه يقعد في نشاط واحد وبيتشتت بسرعة',
   ];
+
+  if (videoCall) return <LiveCallSession mode="parent" sessionTopic="استشارة ولي الأمر" onEndCall={() => setVideoCall(false)} />;
 
   return (
     <div className="flex flex-col h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-9rem)] min-h-[420px] max-w-4xl mx-auto bg-white rounded-3xl shadow-xl border border-indigo-100 overflow-hidden">
@@ -360,6 +364,21 @@ export default function ConsultationChat() {
             className={`p-3 rounded-2xl shrink-0 transition-all disabled:opacity-40 ${voiceState ? 'bg-rose-500 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
           >
             <PhoneCall className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              loopRef.current?.stop();
+              loopRef.current = null;
+              setVoiceState(null);
+              setVideoCall(true);
+            }}
+            title="مكالمة فيديو مع سارة"
+            aria-label="مكالمة فيديو مع سارة"
+            disabled={children.length === 0}
+            className="p-3 rounded-2xl shrink-0 transition-all disabled:opacity-40 bg-pink-50 text-pink-700 hover:bg-pink-100"
+          >
+            <Video className="w-5 h-5" />
           </button>
           <button
             type="button"
