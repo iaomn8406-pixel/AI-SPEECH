@@ -182,3 +182,104 @@ button:not(:disabled):active {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===================== نظام الحركة (MotionProvider) ===================== */
+@keyframes pageEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page-enter { animation: pageEnter 0.35s ease-out both; }
+
+.reveal-pending {
+  opacity: 0;
+  transform: translateY(22px) scale(0.985);
+}
+.reveal-pending.reveal-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+/* كروت بترتفع بنعومة عند المرور عليها */
+.card-lift {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+@media (hover: hover) {
+  .card-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 40px -18px rgba(79, 70, 229, 0.35);
+    border-color: rgba(129, 140, 248, 0.45);
+  }
+  main a.rounded-3xl:not(.card-lift),
+  main a.rounded-2xl:not(.card-lift) {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  }
+  main a.rounded-3xl:not(.card-lift):hover,
+  main a.rounded-2xl:not(.card-lift):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -16px rgba(15, 23, 42, 0.3);
+  }
+}
+
+/* لمعة على الأزرار الأساسية الملونة */
+main button[class*='bg-gradient'],
+main a[class*='bg-gradient'][class*='rounded-xl'],
+main a[class*='bg-gradient'][class*='rounded-2xl'] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+main button[class*='bg-gradient']::after,
+main a[class*='bg-gradient'][class*='rounded-xl']::after,
+main a[class*='bg-gradient'][class*='rounded-2xl']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(110%);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+main button[class*='bg-gradient']:hover::after,
+main a[class*='bg-gradient'][class*='rounded-xl']:hover::after,
+main a[class*='bg-gradient'][class*='rounded-2xl']:hover::after {
+  transform: translateX(-110%);
+}
+
+/* أيقونات الشريط السفلي والقائمة */
+nav a svg,
+header a svg {
+  transition: transform 0.2s ease;
+}
+nav a:hover svg {
+  transform: translateY(-2px) scale(1.08);
+}
+
+/* قائمة الموبايل بتنزل بنعومة */
+@keyframes drawerDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.drawer-down { animation: drawerDown 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* حقول الإدخال: إطار متوهج عند التركيز */
+main input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+main textarea:focus,
+main select:focus {
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+/* عدّاد شارة بيتنطط لما يتغير */
+@keyframes softBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-soft-bounce { animation: softBounce 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-pending { opacity: 1 !important; transform: none !important; }
+  .card-lift:hover { transform: none !important; }
+}

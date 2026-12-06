@@ -134,8 +134,9 @@ export default function RegisterPage() {
     }
 
     if (data.session) {
+      await fetch('/api/auth/bootstrap', { method: 'POST' }).catch(() => null);
       await AppStore.hydrate(true);
-      window.location.href = role === 'parent' ? '/parent/children/new?welcome=1' : '/specialist';
+      window.location.href = AppStore.isAdmin() ? '/admin' : role === 'parent' ? '/parent/children/new?welcome=1' : '/specialist';
       return;
     }
 

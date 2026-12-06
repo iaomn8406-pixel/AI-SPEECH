@@ -39,6 +39,7 @@ export default function LoginPage() {
       setErrorMessage(translateAuthError(error.message));
       return;
     }
+    await fetch('/api/auth/bootstrap', { method: 'POST' }).catch(() => null);
     await AppStore.hydrate(true);
     const role = AppStore.getUserRole();
     const next = safeNext(new URLSearchParams(window.location.search).get('next'));

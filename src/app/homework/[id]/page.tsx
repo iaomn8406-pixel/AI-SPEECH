@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
@@ -12,7 +12,7 @@ import { MicListener, recordOneUtterance, blobToBase64 } from '@/lib/voice/mic';
 import type { HomeworkItem } from '@/types/models';
 
 /** شاشة الواجب للطفل: صورة كبيرة + تعليمات بالصوت + نطق الكلمة أو "عملتها" */
-export default function HomeworkPlayer() {
+function HomeworkPlayer() {
   useStoreVersion();
   const params = useParams();
   const hw = AppStore.getHomeworkById(String(params?.id || ''));
@@ -153,5 +153,13 @@ export default function HomeworkPlayer() {
         </button>
       </footer>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <HomeworkPlayer />
+    </Suspense>
   );
 }

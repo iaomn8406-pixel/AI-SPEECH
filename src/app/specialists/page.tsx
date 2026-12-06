@@ -110,7 +110,9 @@ export default function SpecialistsPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="font-black text-base sm:text-lg text-gray-900 truncate">{spec.full_name}</h3>
+                          <Link href={`/specialists/${spec.id}`} className="font-black text-base sm:text-lg text-gray-900 truncate hover:text-emerald-700">
+                            {spec.full_name}
+                          </Link>
                           {spec.is_verified && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3" /> موثّق
@@ -125,6 +127,20 @@ export default function SpecialistsPage() {
                   </div>
 
                   {spec.bio && <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">{spec.bio}</p>}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {spec.reviews_count > 0 && (
+                      <span className="text-xs font-bold text-amber-600 flex items-center gap-1">★ {spec.avg_rating} ({spec.reviews_count})</span>
+                    )}
+                    {spec.has_booking && (
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        حجز أونلاين{spec.min_price ? ` من ${spec.min_price.toLocaleString('ar-EG')} ج.م` : ''}
+                      </span>
+                    )}
+                    <Link href={`/specialists/${spec.id}`} className="mr-auto text-xs font-black text-emerald-700 hover:underline">
+                      الملف الكامل والحجز ←
+                    </Link>
+                  </div>
 
                   <div className="flex items-center gap-4 text-xs text-gray-500">
                     <span className="flex items-center gap-1">

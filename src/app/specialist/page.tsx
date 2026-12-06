@@ -10,6 +10,9 @@ import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { isValidVideoUrl, resolveVideoSource } from '@/lib/video-url';
 import SessionNoteRecorder from '@/components/specialist/SessionNoteRecorder';
+import ScheduleTab from '@/components/specialist/ScheduleTab';
+import CoursesTab from '@/components/specialist/CoursesTab';
+import ReviewsSection from '@/components/market/ReviewsSection';
 import HomeworkCard from '@/components/parent/HomeworkCard';
 import type { Child, ChildGoal } from '@/types/models';
 import {
@@ -40,10 +43,13 @@ import {
   Target,
   Crown,
   X,
+  CalendarDays,
+  GraduationCap,
+  Star,
 } from 'lucide-react';
 import Link from 'next/link';
 
-type Tab = 'children' | 'videos' | 'posts' | 'profile';
+type Tab = 'children' | 'schedule' | 'courses' | 'videos' | 'posts' | 'reviews' | 'profile';
 
 const LEVELS: Array<{ key: keyof Child; label: string }> = [
   { key: 'pronunciation_level', label: 'النطق' },
@@ -63,6 +69,10 @@ export default function SpecialistDashboardPage() {
   const { version } = useStoreVersion();
   const profile = AppStore.getProfile();
   const [tab, setTab] = useState<Tab>('children');
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab') as Tab | null;
+    if (t) setTab(t);
+  }, []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
   const [locked, setLocked] = useState<{ key: string; name: string } | null>(null);
@@ -158,8 +168,11 @@ export default function SpecialistDashboardPage() {
           {(
             [
               ['children', 'الحالات', Baby],
+              ['schedule', 'المواعيد والحجوزات', CalendarDays],
+              ['courses', 'الكورسات', GraduationCap],
               ['videos', 'فيديوهاتي', Video],
               ['posts', 'النصائح', MessageSquare],
+              ['reviews', 'التقييمات', Star],
               ['profile', 'ملفي العام', Edit3],
             ] as const
           ).map(([key, label, Icon]) => (
@@ -234,6 +247,16 @@ export default function SpecialistDashboardPage() {
             </div>
           ))}
 
+        {tab === 'schedule' && <ScheduleTab onLocked={() => setLocked({ key: 'spec_bookings', name: 'الحجز الأونلاين' })} />}
+        {tab === 'courses' && <CoursesTab onLocked={() => setLocked({ key: 'spec_courses', name: 'بيع الكورسات' })} />}
+        {tab === 'reviews' && (
+          <div className="space-y-3">
+            <Link href={`/specialists/${profile.id}`} className="inline-block text-sm font-bold text-emerald-700">
+              شوف ملفك العام زي ما أولياء الأمور شايفينه ←
+            </Link>
+            <ReviewsSection specialistId={profile.id} />
+          </div>
+        )}
         {tab === 'videos' && <VideosTab onLocked={setLocked} />}
         {tab === 'posts' && <PostsTab posts={myPosts} onLocked={setLocked} />}
         {tab === 'profile' && <ProfileTab />}

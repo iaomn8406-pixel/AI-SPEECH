@@ -7,6 +7,7 @@ import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import BrandLogo from '@/components/common/BrandLogo';
 import NotificationsBell from './NotificationsBell';
+import MessagesIcon from './MessagesIcon';
 import Link from 'next/link';
 
 export default function Navbar() {
@@ -29,6 +30,7 @@ export default function Navbar() {
     { href: '/sessions', label: 'الجلسات' },
     { href: '/videos', label: 'الفيديوهات' },
     { href: '/specialists', label: 'الأخصائيين' },
+    { href: '/courses', label: 'الكورسات' },
     { href: '/pricing', label: 'الباقات' },
     ...(role === 'admin' ? [{ href: '/admin', label: 'لوحة الإدارة' }] : []),
     ...(role === 'specialist' ? [{ href: '/specialist', label: 'لوحة الأخصائي' }] : []),
@@ -45,14 +47,14 @@ export default function Navbar() {
             </Link>
           </div>
 
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
+          <nav className="hidden xl:flex items-center gap-1">
             {navLinks.map((link) => {
               const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-2 rounded-xl text-xs xl:text-sm font-bold whitespace-nowrap transition-all ${
+                  className={`relative px-3 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all after:absolute after:bottom-0.5 after:right-3 after:left-3 after:h-0.5 after:rounded-full after:bg-indigo-500 after:transition-transform after:duration-300 after:origin-center ${isActive ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'} ${
                     isActive ? 'bg-indigo-50 text-indigo-700 shadow-2xs' : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
                   }`}
                 >
@@ -117,6 +119,7 @@ export default function Navbar() {
                   </Link>
                 )}
 
+                <MessagesIcon />
                 <NotificationsBell />
 
                 <button
@@ -134,7 +137,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100 focus:outline-hidden"
+              className="xl:hidden p-2 rounded-xl text-gray-700 hover:bg-gray-100 focus:outline-hidden"
               aria-label="القائمة الرئيسية"
               aria-expanded={mobileMenuOpen}
             >
@@ -145,9 +148,9 @@ export default function Navbar() {
       </div>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 top-16 sm:top-20 bg-black/40 backdrop-blur-xs z-50" onClick={() => setMobileMenuOpen(false)}>
+        <div className="xl:hidden fixed inset-0 top-16 sm:top-20 bg-black/40 backdrop-blur-xs z-50" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="bg-white border-b border-indigo-100 px-5 py-5 space-y-4 max-h-[calc(100dvh-5rem)] overflow-y-auto shadow-2xl rounded-b-3xl"
+            className="bg-white border-b border-indigo-100 px-5 py-5 space-y-4 max-h-[calc(100dvh-5rem)] overflow-y-auto shadow-2xl rounded-b-3xl drawer-down"
             onClick={(e) => e.stopPropagation()}
           >
             {isLoggedIn && (
@@ -187,6 +190,15 @@ export default function Navbar() {
                   {link.label}
                 </Link>
               ))}
+              {role === 'parent' && (
+                <Link
+                  href="/bookings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-4 py-3 rounded-xl text-sm font-bold text-gray-800 hover:bg-indigo-50"
+                >
+                  حجوزاتي
+                </Link>
+              )}
               {isLoggedIn && (
                 <Link
                   href="/account"

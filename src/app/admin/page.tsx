@@ -6,6 +6,7 @@ import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
 import IntegrationsPanel from '@/components/admin/IntegrationsPanel';
+import MarketplacePanel from '@/components/admin/MarketplacePanel';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan, Subscription, EducationalVideo, SpecialistPost } from '@/types/models';
 import {
@@ -54,7 +55,7 @@ interface AdminUser {
 }
 
 type Stats = Record<string, number>;
-type Tab = 'users' | 'subscriptions' | 'content';
+type Tab = 'users' | 'subscriptions' | 'market' | 'content';
 
 const isOnline = (iso: string | null) => Boolean(iso && Date.now() - new Date(iso).getTime() < 5 * 60 * 1000);
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
@@ -264,6 +265,7 @@ export default function AdminDashboardPage() {
             [
               ['users', `المستخدمين (${users.length})`],
               ['subscriptions', `الاشتراكات ${stats?.pending_subscriptions ? `(${stats.pending_subscriptions} معلق)` : ''}`],
+              ['market', 'الحجوزات والكورسات والمستحقات'],
               ['content', 'مراجعة المحتوى'],
             ] as const
           ).map(([k, label]) => (
@@ -439,6 +441,8 @@ export default function AdminDashboardPage() {
             )}
           </div>
         )}
+
+        {tab === 'market' && <MarketplacePanel />}
 
         {tab === 'content' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

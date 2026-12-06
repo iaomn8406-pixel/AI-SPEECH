@@ -18,15 +18,17 @@ export default function AdminPlansPage() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
   const [payToggles, setPayToggles] = useState({ online: true, manual: true });
+  const [commission, setCommission] = useState(15);
 
   useEffect(() => {
     AppStore.supabase
       ?.from('platform_settings')
       .select('key, value')
-      .in('key', ['online_payment_enabled', 'manual_payment_enabled'])
+      .in('key', ['online_payment_enabled', 'manual_payment_enabled', 'commission_percent'])
       .then(({ data }) => {
         const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
         setPayToggles({ online: m.online_payment_enabled !== false, manual: m.manual_payment_enabled !== false });
+        if (m.commission_percent !== undefined) setCommission(Number(m.commission_percent) || 0);
       });
   }, []);
 
@@ -60,6 +62,7 @@ export default function AdminPlansPage() {
       { key: 'yearly_discount_note', value: settings.yearly_discount_note },
       { key: 'online_payment_enabled', value: payToggles.online },
       { key: 'manual_payment_enabled', value: payToggles.manual },
+      { key: 'commission_percent', value: Math.min(90, Math.max(0, commission)) },
     ].map((r) => ({ ...r, updated_at: new Date().toISOString() }));
     const { error } = await sb.from('platform_settings').upsert(rows);
     flash(error ? error.message : 'تم حفظ الإعدادات ✓');
@@ -207,6 +210,10 @@ export default function AdminPlansPage() {
                   onChange={(e) => setSettings({ ...settings, payment_instructions: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
                 />
+              </label>
+              <label className="block space-y-1 max-w-xs">
+                <span className="text-xs font-bold text-gray-700">عمولة المنصة من الجلسات والكورسات (%)</span>
+                <input type="number" min={0} max={90} value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-bold" />
               </label>
               <div className="flex flex-wrap gap-4 text-sm font-bold">
                 <label className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { promoteIfAdminEmail } from '@/lib/auth/bootstrap';
 
 /** رابط تأكيد البريد / استعادة كلمة المرور بيرجع هنا */
 export async function GET(request: NextRequest) {
@@ -24,6 +25,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (!ok) return NextResponse.redirect(`${origin}/login?error=link_expired`);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (await promoteIfAdminEmail(user)) return NextResponse.redirect(`${origin}/admin`);
   const target = type === 'recovery' ? '/reset-password' : next;
   return NextResponse.redirect(`${origin}${target}`);
 }

@@ -10,6 +10,9 @@ const PROTECTED: Array<{ prefix: string; roles?: Array<'parent' | 'specialist' |
   { prefix: '/videos' },
   { prefix: '/account' },
   { prefix: '/homework' },
+  { prefix: '/bookings' },
+  { prefix: '/call' },
+  { prefix: '/messages' },
 ];
 
 export async function proxy(request: NextRequest) {

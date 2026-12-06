@@ -11,8 +11,7 @@ import {
   Settings, 
   BookOpen, 
   Award,
-  PlusCircle
-} from 'lucide-react';
+  PlusCircle, CalendarDays, MessageCircle } from 'lucide-react';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 
 export default function Sidebar() {
@@ -24,6 +23,8 @@ export default function Sidebar() {
     { href: '/sessions', label: 'مكتبة الجلسات', icon: Sparkles },
     { href: '/parent/consultation', label: 'الشات الاستشاري AI', icon: Bot, badge: 'ذكي' },
     { href: '/parent/progress', label: 'تقارير التقدم', icon: TrendingUp },
+    { href: '/bookings', label: 'حجوزاتي مع الأخصائيين', icon: CalendarDays },
+    { href: '/messages', label: 'الرسائل', icon: MessageCircle },
     { href: '/parent/children', label: 'ملفات الأطفال', icon: UserCircle2 },
     { href: '/parent/settings', label: 'الإعدادات', icon: Settings },
   ];
