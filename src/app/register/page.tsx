@@ -44,10 +44,22 @@ export default function RegisterPage() {
 
   const [emailSent, setEmailSent] = useState(false);
   const promoTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refCode = React.useRef('');
 
   // رابط دعوة الأخصائي: /register?code=DR-XXXX-1234
   React.useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get('code');
+    const sp = new URLSearchParams(window.location.search);
+    // رابط دعوة من صديق: /register?ref=N1234567 (بيتحفظ لو المستخدم لف في الموقع قبل التسجيل)
+    const ref = sp.get('ref') || sessionStorage.getItem('nutq_ref') || '';
+    if (ref) {
+      refCode.current = ref.toUpperCase().slice(0, 20);
+      try {
+        sessionStorage.setItem('nutq_ref', refCode.current);
+      } catch {
+        /* ignore */
+      }
+    }
+    const code = sp.get('code');
     if (code) {
       setRole('parent');
       setParentRegMode('with_code');
@@ -116,6 +128,7 @@ export default function RegisterPage() {
           specialization: role === 'specialist' ? specialization.trim() : undefined,
           clinic_name: role === 'specialist' ? clinicName.trim() : undefined,
           latin_name: cleanEmail.split('@')[0],
+          ref: refCode.current || undefined,
         },
       },
     });

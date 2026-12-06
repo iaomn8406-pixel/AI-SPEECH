@@ -96,11 +96,11 @@ export async function getMyBookings(): Promise<Booking[]> {
   return num<Booking>(data, ['price_egp', 'commission_egp']);
 }
 
-export async function createBooking(input: { specialist_id: string; starts_at: string; child_id?: string | null; notes?: string; payment_method?: string; payment_reference?: string }) {
+export async function createBooking(input: { specialist_id: string; starts_at: string; child_id?: string | null; notes?: string; payment_method?: string; payment_reference?: string; coupon_code?: string }) {
   const { data, error } = await sb()
     .from('bookings')
     .insert({ ...input, parent_id: AppStore.getProfile()?.id, ends_at: input.starts_at })
-    .select('id, status, price_egp')
+    .select('id, status, price_egp, discount_egp')
     .single();
   if (error) throw new Error(error.message.includes('bookings_slot_unique') ? 'الميعاد ده اتحجز حالاً، اختار ميعاد تاني' : error.message);
   return data as { id: string; status: string; price_egp: number };
@@ -211,10 +211,10 @@ export async function getMyEnrollments(): Promise<Enrollment[]> {
   return num<Enrollment>(data, ['amount', 'commission_egp']);
 }
 
-export async function enroll(courseId: string, payment_method?: string, payment_reference?: string) {
+export async function enroll(courseId: string, payment_method?: string, payment_reference?: string, coupon_code?: string) {
   const { data, error } = await sb()
     .from('course_enrollments')
-    .insert({ course_id: courseId, user_id: AppStore.getProfile()?.id, payment_method, payment_reference })
+    .insert({ course_id: courseId, user_id: AppStore.getProfile()?.id, payment_method, payment_reference, coupon_code })
     .select('status')
     .single();
   if (error) throw new Error(error.message.includes('duplicate') ? 'أنت مشترك بالفعل أو طلبك قيد المراجعة' : error.message);

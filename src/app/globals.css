@@ -283,3 +283,8 @@ main select:focus {
   .reveal-pending { opacity: 1 !important; transform: none !important; }
   .card-lift:hover { transform: none !important; }
 }
+
+@keyframes barGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}

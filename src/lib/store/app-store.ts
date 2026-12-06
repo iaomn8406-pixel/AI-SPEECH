@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   ai_provider: 'gemini',
   ai_model: 'gemini-2.5-flash',
   yearly_discount_note: '',
+  referral_reward_percent: 50,
+  videos_require_approval: false,
 };
 
 type StoreEvent =
@@ -145,6 +147,7 @@ function mapVideo(v: any): EducationalVideo {
     target_audience: v.target_audience || undefined,
     visibility: v.visibility,
     is_hidden: v.is_hidden,
+    approval_status: v.approval_status || 'approved',
     views_count: v.views_count,
     likes_count: v.likes_count,
     created_at: v.created_at,
@@ -513,6 +516,7 @@ export class AppStore {
     currency: 'EGP' | 'USD';
     payment_method: string;
     payment_reference: string;
+    coupon_code?: string;
   }): Promise<Subscription> {
     const sb = this.supabase;
     const p = this.state.profile;

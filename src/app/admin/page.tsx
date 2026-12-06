@@ -115,6 +115,7 @@ export default function AdminDashboardPage() {
         video_url: String(v.video_url),
         visibility: v.visibility as 'public' | 'followers',
         is_hidden: Boolean(v.is_hidden),
+        approval_status: String(v.approval_status || 'approved'),
         views_count: Number(v.views_count),
         likes_count: Number(v.likes_count),
         created_at: String(v.created_at),
@@ -168,9 +169,11 @@ export default function AdminDashboardPage() {
     load();
   };
 
-  const moderate = async (table: 'videos' | 'posts', id: string, action: 'hide' | 'show' | 'delete') => {
+  const moderate = async (table: 'videos' | 'posts', id: string, action: 'hide' | 'show' | 'delete' | 'approve' | 'reject') => {
     const sb = AppStore.supabase!;
-    if (action === 'delete') {
+    if (action === 'approve' || action === 'reject') {
+      await sb.from('videos').update({ approval_status: action === 'approve' ? 'approved' : 'rejected' }).eq('id', id);
+    } else if (action === 'delete') {
       if (!confirm('حذف نهائي؟')) return;
       await sb.from(table).delete().eq('id', id);
     } else {
@@ -449,7 +452,18 @@ export default function AdminDashboardPage() {
             <ModerationList
               title="الفيديوهات"
               icon={<Video className="w-5 h-5 text-red-600" />}
-              items={videos.map((v) => ({ id: v.id, title: v.title_ar, author: v.specialist_name, hidden: Boolean(v.is_hidden), meta: `${v.views_count} مشاهدة • ${v.visibility === 'followers' ? 'للمتابعين' : 'عام'}`, link: v.video_url }))}
+              items={[...videos]
+                .sort((a, b) => Number(b.approval_status === 'pending') - Number(a.approval_status === 'pending'))
+                .map((v) => ({
+                  id: v.id,
+                  title: v.title_ar,
+                  author: v.specialist_name,
+                  hidden: Boolean(v.is_hidden),
+                  pending: v.approval_status === 'pending',
+                  rejected: v.approval_status === 'rejected',
+                  meta: `${v.views_count} مشاهدة • ${v.visibility === 'followers' ? 'للمتابعين' : 'عام'}`,
+                  link: v.video_url,
+                }))}
               onAction={(id, a) => moderate('videos', id, a)}
             />
             <ModerationList
@@ -579,8 +593,8 @@ function ModerationList({
 }: {
   title: string;
   icon: React.ReactNode;
-  items: Array<{ id: string; title: string; author: string; hidden: boolean; meta: string; link?: string }>;
-  onAction: (id: string, action: 'hide' | 'show' | 'delete') => void;
+  items: Array<{ id: string; title: string; author: string; hidden: boolean; meta: string; link?: string; pending?: boolean; rejected?: boolean }>;
+  onAction: (id: string, action: 'hide' | 'show' | 'delete' | 'approve' | 'reject') => void;
 }) {
   return (
     <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
@@ -595,6 +609,8 @@ function ModerationList({
               <p className="text-sm font-bold text-gray-900 line-clamp-2">{it.title}</p>
               <p className="text-[11px] text-gray-500">
                 {it.author} • {it.meta} {it.hidden && <b className="text-rose-600">• مخفي</b>}
+                {it.pending && <b className="text-amber-600"> • بانتظار موافقتك</b>}
+                {it.rejected && <b className="text-rose-600"> • مرفوض</b>}
               </p>
               {it.link && (
                 <a href={it.link} target="_blank" rel="noopener noreferrer" className="text-[11px] text-indigo-600 underline">
@@ -603,6 +619,16 @@ function ModerationList({
               )}
             </div>
             <div className="flex gap-1 shrink-0">
+              {(it.pending || it.rejected) && (
+                <button type="button" title="موافقة ونشر" onClick={() => onAction(it.id, 'approve')} className="px-2.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">
+                  نشر
+                </button>
+              )}
+              {it.pending && (
+                <button type="button" title="رفض" onClick={() => onAction(it.id, 'reject')} className="px-2.5 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">
+                  رفض
+                </button>
+              )}
               <button
                 type="button"
                 title={it.hidden ? 'إظهار' : 'إخفاء'}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CalendarDays, Clock, Loader2, CheckCircle2, X, LogIn } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { createBooking, getOpenSlots, type Slot } from '@/lib/market';
+import CouponField from './CouponField';
 
 /** حجز جلسة أونلاين مع الأخصائي (الأيام الجاية + المواعيد الفاضية) */
 export default function BookingWidget({ specialistId, specialistName }: { specialistId: string; specialistName: string }) {
@@ -92,12 +93,14 @@ function BookingConfirm({ slot, specialistId, specialistName, onDone }: { slot: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const finalPrice = Math.max(0, slot.price - (coupon?.discount || 0));
   const children = AppStore.getChildren();
   const instructions = AppStore.getSettings().payment_instructions;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (slot.price > 0 && ref.trim().length < 3) return setError('اكتب رقم عملية التحويل');
+    if (finalPrice > 0 && ref.trim().length < 3) return setError('اكتب رقم عملية التحويل');
     setBusy(true);
     setError('');
     try {
@@ -106,8 +109,9 @@ function BookingConfirm({ slot, specialistId, specialistName, onDone }: { slot: 
         starts_at: slot.iso,
         child_id: childId || null,
         notes: notes.trim() || undefined,
-        payment_method: slot.price > 0 ? method : undefined,
-        payment_reference: slot.price > 0 ? ref.trim() : undefined,
+        payment_method: finalPrice > 0 ? method : undefined,
+        payment_reference: finalPrice > 0 ? ref.trim() : undefined,
+        coupon_code: coupon?.code,
       });
       setDone(b.status);
     } catch (err) {
@@ -162,6 +166,12 @@ function BookingConfirm({ slot, specialistId, specialistName, onDone }: { slot: 
                 )}
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="ملاحظة للأخصائي (اختياري)" className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
                 {slot.price > 0 && (
+                  <>
+                    <CouponField target="bookings" amount={slot.price} onChange={setCoupon} />
+                    {coupon && <p className="text-sm font-black text-emerald-700">المطلوب بعد الخصم: {finalPrice.toLocaleString('ar-EG')} ج.م</p>}
+                  </>
+                )}
+                {finalPrice > 0 && (
                   <>
                     {instructions && <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 whitespace-pre-wrap">{instructions}</div>}
                     <div className="grid grid-cols-2 gap-2">

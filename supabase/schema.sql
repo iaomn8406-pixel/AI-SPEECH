@@ -103,15 +103,19 @@ declare
   v_name text := coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'), ''), split_part(new.email, '@', 1));
   v_code text := upper(trim(coalesce(new.raw_user_meta_data->>'promo_code', '')));
   v_spec uuid;
+  v_ref uuid;
 begin
   if v_role not in ('parent', 'specialist') then v_role := 'parent'; end if;
+  if coalesce(new.raw_user_meta_data->>'ref', '') <> '' then
+    select id into v_ref from public.profiles where upper(referral_code) = upper(trim(new.raw_user_meta_data->>'ref')) limit 1;
+  end if;
 
   if v_role = 'parent' and v_code <> '' then
     select id into v_spec from public.profiles
      where upper(promo_code) = v_code and role = 'specialist' and not is_suspended limit 1;
   end if;
 
-  insert into public.profiles (id, email, full_name, role, specialization, clinic_name, promo_code, linked_specialist_id)
+  insert into public.profiles (id, email, full_name, role, specialization, clinic_name, promo_code, linked_specialist_id, referral_code, referred_by)
   values (
     new.id,
     new.email,
@@ -120,7 +124,9 @@ begin
     case when v_role = 'specialist' then nullif(trim(new.raw_user_meta_data->>'specialization'), '') end,
     case when v_role = 'specialist' then nullif(trim(new.raw_user_meta_data->>'clinic_name'), '') end,
     case when v_role = 'specialist' then public.generate_promo_code(new.raw_user_meta_data->>'latin_name') end,
-    v_spec
+    v_spec,
+    'N' || upper(substr(md5(new.id::text || random()::text), 1, 7)),
+    v_ref
   )
   on conflict (id) do nothing;
 
@@ -527,7 +533,13 @@ begin
       new.specialist_id := auth.uid();
     end if;
     new.likes_count := 0;
-    if tg_table_name = 'videos' then new.views_count := 0; end if;
+    if tg_table_name = 'videos' then
+      new.views_count := 0;
+      new.approval_status := case
+        when public.is_admin() then 'approved'
+        when coalesce((select (value #>> '{}')::boolean from public.platform_settings where key = 'videos_require_approval'), false) then 'pending'
+        else 'approved' end;
+    end if;
     select full_name, coalesce(specialization, 'أخصائي تخاطب')
       into new.author_name, new.author_title
       from public.profiles where id = new.specialist_id;
@@ -536,7 +548,7 @@ begin
     new.likes_count := old.likes_count;
     new.is_hidden := old.is_hidden;
     new.specialist_id := old.specialist_id;
-    if tg_table_name = 'videos' then new.views_count := old.views_count; end if;
+    if tg_table_name = 'videos' then new.views_count := old.views_count; new.approval_status := old.approval_status; end if;
   end if;
   return new;
 end;
@@ -549,6 +561,8 @@ declare
   v_row jsonb := to_jsonb(new);
 begin
   if new.visibility is null then return new; end if;
+  -- الفيديو المعلّق ميتبعتش إشعار عنه غير بعد موافقة الإدارة
+  if tg_table_name = 'videos' and coalesce(v_row->>'approval_status', 'approved') <> 'approved' then return new; end if;
   insert into public.notifications (user_id, type, title, body, link)
   select f.follower_id,
          case when tg_table_name = 'videos' then 'new_video' else 'new_post' end,
@@ -675,6 +689,16 @@ begin
     v_usd := case when new.billing_cycle = 'yearly' then v_plan.price_yearly_usd else v_plan.price_monthly_usd end;
     select coalesce((value #>> '{}')::numeric, 50) into v_rate from public.platform_settings where key = 'usd_egp_rate';
     new.amount := case when new.currency = 'USD' then v_usd else ceil(v_usd * coalesce(v_rate, 50)) end;
+    new.discount := 0;
+    if coalesce(trim(new.coupon_code), '') <> '' and new.amount > 0 then
+      new.discount := public.redeem_coupon(new.coupon_code, 'subscriptions', new.user_id,
+        case when new.currency = 'USD' then new.amount * coalesce(v_rate, 50) else new.amount end);
+      if new.currency = 'USD' then new.discount := round(new.discount / coalesce(v_rate, 50), 2); end if;
+      new.amount := greatest(0, new.amount - new.discount);
+      new.coupon_code := upper(trim(new.coupon_code));
+    else
+      new.coupon_code := null;
+    end if;
   elsif tg_op = 'UPDATE' then
     if auth.uid() is not null and not public.is_admin() then
       -- المستخدم يقدر يلغي طلبه بس
@@ -691,6 +715,10 @@ begin
       -- اشتراك نشط واحد فقط لكل مستخدم
       update public.subscriptions set status = 'expired', updated_at = now()
        where user_id = new.user_id and status = 'active' and id <> new.id;
+      if new.amount > 0 then perform public.reward_referrer(new.user_id); end if;
+    end if;
+    if new.status in ('rejected', 'cancelled') and old.status = 'pending' and old.coupon_code is not null then
+      perform public.release_coupon(old.coupon_code, old.user_id);
     end if;
     new.updated_at := now();
   end if;
@@ -823,10 +851,17 @@ begin
       new.child_id := null;
     end if;
     new.ends_at := new.starts_at + make_interval(mins => v_av.slot_minutes);
-    new.price_egp := v_av.price_egp;
+    new.discount_egp := 0;
+    if coalesce(trim(new.coupon_code), '') <> '' and v_av.price_egp > 0 then
+      new.discount_egp := public.redeem_coupon(new.coupon_code, 'bookings', new.parent_id, v_av.price_egp);
+      new.coupon_code := upper(trim(new.coupon_code));
+    else
+      new.coupon_code := null;
+    end if;
+    new.price_egp := v_av.price_egp - new.discount_egp;
     new.commission_percent := public.commission_percent();
-    new.commission_egp := round(v_av.price_egp * public.commission_percent() / 100, 2);
-    if v_av.price_egp = 0 then new.status := 'confirmed'; end if;
+    new.commission_egp := round(new.price_egp * public.commission_percent() / 100, 2);
+    if new.price_egp = 0 then new.status := 'confirmed'; end if;
   elsif tg_op = 'UPDATE' then
     if auth.uid() is not null and not public.is_admin() then
       v_role := case when auth.uid() = old.specialist_id then 'specialist' when auth.uid() = old.parent_id then 'parent' end;
@@ -844,6 +879,10 @@ begin
           raise exception 'غير مسموح';
         end if;
       end if;
+      new.coupon_code := old.coupon_code; new.discount_egp := old.discount_egp;
+    end if;
+    if new.status in ('rejected', 'cancelled') and old.status = 'pending' and old.coupon_code is not null then
+      perform public.release_coupon(old.coupon_code, old.parent_id);
     end if;
     new.updated_at := now();
   end if;
@@ -919,9 +958,16 @@ begin
     select * into v_course from public.courses where id = new.course_id and is_published and not is_hidden;
     if v_course.id is null then raise exception 'الكورس غير متاح'; end if;
     if auth.uid() is not null and not public.is_admin() then new.user_id := auth.uid(); end if;
-    new.amount := v_course.price_egp;
-    new.commission_egp := round(v_course.price_egp * public.commission_percent() / 100, 2);
-    new.status := case when v_course.price_egp = 0 then 'active' else 'pending' end;
+    new.discount_egp := 0;
+    if coalesce(trim(new.coupon_code), '') <> '' and v_course.price_egp > 0 then
+      new.discount_egp := public.redeem_coupon(new.coupon_code, 'courses', new.user_id, v_course.price_egp);
+      new.coupon_code := upper(trim(new.coupon_code));
+    else
+      new.coupon_code := null;
+    end if;
+    new.amount := v_course.price_egp - new.discount_egp;
+    new.commission_egp := round(new.amount * public.commission_percent() / 100, 2);
+    new.status := case when new.amount = 0 then 'active' else 'pending' end;
     new.payout_status := 'unpaid';
   elsif tg_op = 'UPDATE' and auth.uid() is not null and not public.is_admin() then
     -- المشترك يلغي طلبه المعلق بس، وصاحب الكورس يرفض
@@ -932,6 +978,10 @@ begin
       raise exception 'غير مسموح';
     end if;
     new.amount := old.amount; new.commission_egp := old.commission_egp; new.payout_status := old.payout_status; new.user_id := old.user_id;
+    new.coupon_code := old.coupon_code; new.discount_egp := old.discount_egp;
+  end if;
+  if tg_op = 'UPDATE' and new.status in ('rejected', 'cancelled') and old.status = 'pending' and old.coupon_code is not null then
+    perform public.release_coupon(old.coupon_code, old.user_id);
   end if;
   return new;
 end;
@@ -1001,6 +1051,268 @@ begin
 end;
 $$;
 
+
+-- =========================================================================
+-- 3d) المرحلة 4: الكوبونات، الإحالات، سجل الإدارة، الرسائل الجماعية
+-- =========================================================================
+create table if not exists public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  description text,
+  percent_off numeric(5, 2) not null default 0 check (percent_off between 0 and 100),
+  amount_off_egp numeric(10, 2) not null default 0 check (amount_off_egp >= 0),
+  applies_to text not null default 'all' check (applies_to in ('all', 'subscriptions', 'bookings', 'courses')),
+  max_uses int check (max_uses is null or max_uses > 0),
+  used_count int not null default 0,
+  only_user_id uuid references public.profiles(id) on delete cascade,
+  expires_at timestamptz,
+  is_active boolean not null default true,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists coupons_code_upper on public.coupons(upper(code));
+
+create table if not exists public.coupon_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  coupon_id uuid not null references public.coupons(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  target text not null,
+  discount numeric(10, 2) not null default 0,
+  created_at timestamptz not null default now(),
+  unique (coupon_id, user_id)
+);
+
+alter table public.subscriptions add column if not exists coupon_code text;
+alter table public.subscriptions add column if not exists discount numeric(10, 2) not null default 0;
+alter table public.bookings add column if not exists coupon_code text;
+alter table public.bookings add column if not exists discount_egp numeric(10, 2) not null default 0;
+alter table public.course_enrollments add column if not exists coupon_code text;
+alter table public.course_enrollments add column if not exists discount_egp numeric(10, 2) not null default 0;
+
+-- الإحالات: كل حساب ليه كود دعوة، واللي يسجل بيه بيتسجل إنه جاي من صاحبه
+alter table public.profiles add column if not exists referral_code text;
+alter table public.profiles add column if not exists referred_by uuid references public.profiles(id) on delete set null;
+create unique index if not exists profiles_referral_code_key on public.profiles(upper(referral_code));
+update public.profiles set referral_code = 'N' || upper(substr(md5(id::text || random()::text), 1, 7)) where referral_code is null;
+
+-- موافقة الإدارة على الفيديوهات قبل النشر (لو الإعداد مفعّل)
+alter table public.videos add column if not exists approval_status text not null default 'approved'
+  check (approval_status in ('pending', 'approved', 'rejected'));
+
+-- سجل كل إجراء عمله أدمن
+create table if not exists public.admin_audit (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid references public.profiles(id) on delete set null,
+  admin_name text,
+  action text not null,
+  entity text not null,
+  entity_id text,
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_admin_audit_time on public.admin_audit(created_at desc);
+
+create table if not exists public.broadcasts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  body text,
+  link text,
+  segment text not null,
+  plan_id text,
+  recipients int not null default 0,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- ===================== المرحلة 4: دوال =====================
+-- يتحقق من الكوبون ويحسب الخصم (بدون استخدامه)
+create or replace function public.coupon_discount(p_code text, p_target text, p_user uuid, p_amount numeric)
+returns table (coupon_id uuid, discount numeric)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  c public.coupons;
+begin
+  select * into c from public.coupons where upper(code) = upper(trim(p_code)) limit 1;
+  if c.id is null or not c.is_active then raise exception 'الكوبون غير صحيح'; end if;
+  if c.expires_at is not null and c.expires_at < now() then raise exception 'الكوبون منتهي'; end if;
+  if c.max_uses is not null and c.used_count >= c.max_uses then raise exception 'الكوبون استُخدم بالكامل'; end if;
+  if c.applies_to <> 'all' and c.applies_to <> p_target then raise exception 'الكوبون مش صالح للعملية دي'; end if;
+  if c.only_user_id is not null and c.only_user_id <> p_user then raise exception 'الكوبون ده مش ليك'; end if;
+  if exists (select 1 from public.coupon_redemptions r where r.coupon_id = c.id and r.user_id = p_user) then
+    raise exception 'استخدمت الكوبون ده قبل كده';
+  end if;
+  coupon_id := c.id;
+  discount := least(p_amount, round(p_amount * c.percent_off / 100 + c.amount_off_egp, 2));
+  return next;
+end;
+$$;
+
+-- معاينة الكوبون من الواجهة
+create or replace function public.preview_coupon(p_code text, p_target text, p_amount numeric)
+returns numeric language sql stable security definer set search_path = public as $$
+  select discount from public.coupon_discount(p_code, p_target, auth.uid(), p_amount);
+$$;
+
+-- استخدام الكوبون فعلياً (من جوه الـ triggers)
+create or replace function public.redeem_coupon(p_code text, p_target text, p_user uuid, p_amount numeric)
+returns numeric language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+begin
+  if p_code is null or trim(p_code) = '' or p_amount <= 0 then return 0; end if;
+  select * into r from public.coupon_discount(p_code, p_target, p_user, p_amount);
+  insert into public.coupon_redemptions (coupon_id, user_id, target, discount) values (r.coupon_id, p_user, p_target, r.discount);
+  update public.coupons set used_count = used_count + 1 where id = r.coupon_id;
+  return r.discount;
+end;
+$$;
+
+-- مكافأة الإحالة: لما المدعو يدفع أول اشتراك، صاحب الدعوة ياخد كوبون
+create or replace function public.reward_referrer(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_ref uuid;
+  v_pct numeric := coalesce((select (value #>> '{}')::numeric from public.platform_settings where key = 'referral_reward_percent'), 50);
+  v_code text;
+begin
+  select referred_by into v_ref from public.profiles where id = p_user;
+  if v_ref is null or v_pct <= 0 then return; end if;
+  if exists (select 1 from public.coupons where description = 'referral:' || p_user::text) then return; end if;
+  v_code := 'REF-' || upper(substr(md5(random()::text), 1, 6));
+  insert into public.coupons (code, description, percent_off, applies_to, max_uses, only_user_id, expires_at, created_by)
+  values (v_code, 'referral:' || p_user::text, v_pct, 'subscriptions', 1, v_ref, now() + interval '90 days', null);
+  insert into public.notifications (user_id, type, title, body, link)
+  values (v_ref, 'referral', 'مكافأة دعوة 🎁', 'صاحبك اشترك! خصم ' || v_pct || '% على اشتراكك الجاي بالكود ' || v_code, '/account');
+end;
+$$;
+
+create or replace function public.my_referrals()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'code', (select referral_code from public.profiles where id = auth.uid()),
+    'joined', (select count(*) from public.profiles where referred_by = auth.uid()),
+    'paid', (select count(distinct s.user_id) from public.subscriptions s join public.profiles p on p.id = s.user_id
+              where p.referred_by = auth.uid() and s.status in ('active', 'expired') and s.amount > 0),
+    'rewards', coalesce((select jsonb_agg(jsonb_build_object('code', c.code, 'percent', c.percent_off, 'used', c.used_count >= coalesce(c.max_uses, 1), 'expires_at', c.expires_at) order by c.created_at desc)
+                 from public.coupons c where c.only_user_id = auth.uid() and c.description like 'referral:%'), '[]'::jsonb)
+  );
+$$;
+
+-- سجل الإدارة: أي تعديل بيعمله أدمن بيتسجل (التعديلات التلقائية زي العدادات بتتجاهل)
+create or replace function public.audit_admin_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_old jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) else '{}'::jsonb end;
+  v_new jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) else '{}'::jsonb end;
+  v_changes jsonb;
+  v_ignore text[] := array['updated_at', 'last_seen_at', 'likes_count', 'views_count', 'used_count', 'progress'];
+begin
+  if auth.uid() is null or not public.is_admin() then return coalesce(new, old); end if;
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_object_agg(k, jsonb_build_object('from', v_old -> k, 'to', v_new -> k)), '{}'::jsonb) into v_changes
+      from jsonb_object_keys(v_new) k
+     where k <> all (v_ignore) and (v_old -> k) is distinct from (v_new -> k);
+    if v_changes = '{}'::jsonb then return new; end if;
+  elsif tg_op = 'INSERT' then
+    v_changes := v_new - 'api_key';
+  else
+    v_changes := v_old - 'api_key';
+  end if;
+  insert into public.admin_audit (admin_id, admin_name, action, entity, entity_id, details)
+  values (auth.uid(), (select full_name from public.profiles where id = auth.uid()), tg_op, tg_table_name,
+          coalesce(v_new ->> 'id', v_old ->> 'id', v_new ->> 'key', v_old ->> 'key', v_new ->> 'plan_id', v_old ->> 'plan_id'),
+          v_changes);
+  return coalesce(new, old);
+end;
+$$;
+
+-- رسالة جماعية من الأدمن لشريحة من المستخدمين
+create or replace function public.admin_broadcast(p_title text, p_body text, p_link text, p_segment text, p_plan text default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_count int;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_title), '') = '' then raise exception 'العنوان مطلوب'; end if;
+  insert into public.notifications (user_id, type, title, body, link)
+  select p.id, 'broadcast', left(p_title, 140), left(p_body, 600), nullif(trim(p_link), '')
+    from public.profiles p
+   where not p.is_suspended and p.id <> auth.uid() and (
+     p_segment = 'all'
+     or (p_segment = 'parents' and p.role = 'parent')
+     or (p_segment = 'specialists' and p.role = 'specialist')
+     or (p_segment = 'plan' and public.my_plan_id(p.id) = p_plan)
+     or (p_segment = 'free' and p.role <> 'admin' and public.my_plan_id(p.id) in (select id from public.plans where is_default))
+     or (p_segment = 'inactive' and (p.last_seen_at is null or p.last_seen_at < now() - interval '7 days'))
+   );
+  get diagnostics v_count = row_count;
+  insert into public.broadcasts (title, body, link, segment, plan_id, recipients) values (p_title, p_body, p_link, p_segment, p_plan, v_count);
+  return v_count;
+end;
+$$;
+
+-- تحليلات لوحة الإدارة (يومي بتوقيت القاهرة)
+create or replace function public.admin_analytics(p_days int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_rate numeric := coalesce((select (value #>> '{}')::numeric from public.platform_settings where key = 'usd_egp_rate'), 50);
+  v_from date := (now() at time zone 'Africa/Cairo')::date - (greatest(7, least(p_days, 365)) - 1);
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return jsonb_build_object(
+    'daily', (
+      select jsonb_agg(jsonb_build_object(
+        'day', d::date,
+        'users', (select count(*) from public.profiles where (created_at at time zone 'Africa/Cairo')::date = d),
+        'sessions', (select count(*) from public.session_results where (completed_at at time zone 'Africa/Cairo')::date = d),
+        'ai', (select count(*) from public.usage_logs where (created_at at time zone 'Africa/Cairo')::date = d),
+        'revenue', coalesce((select sum(case when currency = 'USD' then amount * v_rate else amount end) from public.subscriptions
+                              where status in ('active', 'expired') and amount > 0 and (coalesce(paid_at, starts_at) at time zone 'Africa/Cairo')::date = d), 0)
+                   + coalesce((select sum(commission_egp) from public.bookings where status in ('confirmed', 'completed') and (created_at at time zone 'Africa/Cairo')::date = d), 0)
+                   + coalesce((select sum(commission_egp) from public.course_enrollments where status = 'active' and (created_at at time zone 'Africa/Cairo')::date = d), 0)
+      ) order by d)
+      from generate_series(v_from, (now() at time zone 'Africa/Cairo')::date, interval '1 day') d
+    ),
+    'plans', (select coalesce(jsonb_object_agg(coalesce(pid, 'admin'), n), '{}'::jsonb) from (
+               select public.my_plan_id(id) pid, count(*) n from public.profiles group by 1) x),
+    'features', (select coalesce(jsonb_object_agg(task_type, n), '{}'::jsonb) from (
+               select task_type, count(*) n from public.usage_logs where created_at > now() - make_interval(days => p_days) group by 1 order by 2 desc limit 12) x),
+    'mrr', coalesce((select sum(case when s.billing_cycle = 'yearly' then s.amount / 12 else s.amount end * case when s.currency = 'USD' then v_rate else 1 end)
+               from public.subscriptions s where s.status = 'active' and s.amount > 0 and (s.expires_at is null or s.expires_at > now())), 0),
+    'paying', (select count(distinct user_id) from public.subscriptions where status = 'active' and amount > 0 and (expires_at is null or expires_at > now())),
+    'total_users', (select count(*) from public.profiles where role <> 'admin'),
+    'referrals', (select count(*) from public.profiles where referred_by is not null)
+  );
+end;
+$$;
+
+create or replace function public.video_review_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.approval_status is distinct from old.approval_status and new.approval_status in ('approved', 'rejected') then
+    insert into public.notifications (user_id, type, title, body, link)
+    values (new.specialist_id, 'video_review',
+            case when new.approval_status = 'approved' then 'تم نشر الفيديو ✅' else 'الفيديو مرفوض' end,
+            new.title_ar, '/specialist?tab=videos');
+  end if;
+  return new;
+end;
+$$;
+
+-- لو الطلب اتلغى أو اترفض، الكوبون يرجع يتاح تاني
+create or replace function public.release_coupon(p_code text, p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+begin
+  select id into v_id from public.coupons where upper(code) = upper(trim(p_code));
+  if v_id is null then return; end if;
+  delete from public.coupon_redemptions where coupon_id = v_id and user_id = p_user;
+  if found then update public.coupons set used_count = greatest(0, used_count - 1) where id = v_id; end if;
+end;
+$$;
+
+
 -- =========================================================================
 -- 5) Triggers
 -- =========================================================================
@@ -1048,6 +1360,43 @@ create trigger courses_author before insert or update on public.courses for each
 drop trigger if exists enrollments_guard on public.course_enrollments;
 create trigger enrollments_guard before insert or update on public.course_enrollments for each row execute function public.enrollment_guard();
 
+drop trigger if exists audit_profiles on public.profiles;
+create trigger audit_profiles after insert or update or delete on public.profiles for each row execute function public.audit_admin_change();
+drop trigger if exists audit_subscriptions on public.subscriptions;
+create trigger audit_subscriptions after insert or update or delete on public.subscriptions for each row execute function public.audit_admin_change();
+drop trigger if exists audit_bookings on public.bookings;
+create trigger audit_bookings after insert or update or delete on public.bookings for each row execute function public.audit_admin_change();
+drop trigger if exists audit_course_enrollments on public.course_enrollments;
+create trigger audit_course_enrollments after insert or update or delete on public.course_enrollments for each row execute function public.audit_admin_change();
+drop trigger if exists audit_plans on public.plans;
+create trigger audit_plans after insert or update or delete on public.plans for each row execute function public.audit_admin_change();
+drop trigger if exists audit_plan_features on public.plan_features;
+create trigger audit_plan_features after insert or update or delete on public.plan_features for each row execute function public.audit_admin_change();
+drop trigger if exists audit_features on public.features;
+create trigger audit_features after insert or update or delete on public.features for each row execute function public.audit_admin_change();
+drop trigger if exists audit_platform_settings on public.platform_settings;
+create trigger audit_platform_settings after insert or update or delete on public.platform_settings for each row execute function public.audit_admin_change();
+drop trigger if exists audit_videos on public.videos;
+create trigger audit_videos after insert or update or delete on public.videos for each row execute function public.audit_admin_change();
+drop trigger if exists audit_posts on public.posts;
+create trigger audit_posts after insert or update or delete on public.posts for each row execute function public.audit_admin_change();
+drop trigger if exists audit_courses on public.courses;
+create trigger audit_courses after insert or update or delete on public.courses for each row execute function public.audit_admin_change();
+drop trigger if exists audit_specialist_reviews on public.specialist_reviews;
+create trigger audit_specialist_reviews after insert or update or delete on public.specialist_reviews for each row execute function public.audit_admin_change();
+drop trigger if exists audit_coupons on public.coupons;
+create trigger audit_coupons after insert or update or delete on public.coupons for each row execute function public.audit_admin_change();
+drop trigger if exists audit_children on public.children;
+create trigger audit_children after insert or update or delete on public.children for each row execute function public.audit_admin_change();
+drop trigger if exists audit_custom_sessions on public.custom_sessions;
+create trigger audit_custom_sessions after insert or update or delete on public.custom_sessions for each row execute function public.audit_admin_change();
+drop trigger if exists videos_notify_approved on public.videos;
+create trigger videos_notify_approved after update on public.videos for each row
+  when (old.approval_status is distinct from new.approval_status and new.approval_status = 'approved')
+  execute function public.notify_followers();
+drop trigger if exists videos_review_notify on public.videos;
+create trigger videos_review_notify after update on public.videos for each row execute function public.video_review_notify();
+
 drop trigger if exists subscriptions_guard on public.subscriptions;
 create trigger subscriptions_guard before insert or update on public.subscriptions
   for each row execute function public.subscription_guard();
@@ -1067,7 +1416,7 @@ returns table (
   select p.id, p.full_name, p.specialization, p.clinic_name, p.bio, p.avatar_url, p.promo_code, p.is_verified,
          (select count(*) from public.follows f where f.specialist_id = p.id),
          (select count(*) from public.children c where c.specialist_id = p.id),
-         (select count(*) from public.videos v where v.specialist_id = p.id and not v.is_hidden),
+         (select count(*) from public.videos v where v.specialist_id = p.id and not v.is_hidden and v.approval_status = 'approved'),
          (select round(avg(r.rating)::numeric, 1) from public.specialist_reviews r where r.specialist_id = p.id and not r.is_hidden),
          (select count(*) from public.specialist_reviews r where r.specialist_id = p.id and not r.is_hidden),
          exists (select 1 from public.specialist_availability a where a.specialist_id = p.id and a.is_active),
@@ -1252,6 +1601,10 @@ alter table public.specialist_reviews enable row level security;
 alter table public.courses enable row level security;
 alter table public.course_lessons enable row level security;
 alter table public.course_enrollments enable row level security;
+alter table public.coupons enable row level security;
+alter table public.coupon_redemptions enable row level security;
+alter table public.admin_audit enable row level security;
+alter table public.broadcasts enable row level security;
 
 -- حذف السياسات القديمة قبل إعادة إنشائها
 do $$
@@ -1334,7 +1687,7 @@ create policy categories_admin on public.video_categories for all using (public.
 -- videos: عام للكل المسجلين، أو للمتابعين فقط حسب اختيار الأخصائي
 create policy videos_select on public.videos for select using (
   public.is_admin() or specialist_id = auth.uid()
-  or (not is_hidden and auth.uid() is not null and (
+  or (not is_hidden and approval_status = 'approved' and auth.uid() is not null and (
         visibility = 'public'
         or exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.specialist_id = videos.specialist_id)
         or exists (select 1 from public.profiles p where p.id = auth.uid() and p.linked_specialist_id = videos.specialist_id)
@@ -1474,6 +1827,13 @@ create policy enrollments_update on public.course_enrollments for update using (
   user_id = auth.uid() or public.is_admin() or exists (select 1 from public.courses c where c.id = course_id and c.specialist_id = auth.uid())
 );
 
+-- coupons: الأدمن يدير، والمستخدم يشوف الكوبونات اللي باسمه بس (مكافآت الإحالة)
+create policy coupons_admin on public.coupons for all using (public.is_admin()) with check (public.is_admin());
+create policy coupons_mine on public.coupons for select using (only_user_id = auth.uid());
+create policy redemptions_select on public.coupon_redemptions for select using (user_id = auth.uid() or public.is_admin());
+create policy audit_admin on public.admin_audit for select using (public.is_admin());
+create policy broadcasts_admin on public.broadcasts for select using (public.is_admin());
+
 -- message_log: الأدمن يشوفه بس، والكتابة من السيرفر (service role)
 create policy message_log_admin on public.message_log for select using (public.is_admin());
 
@@ -1486,6 +1846,17 @@ revoke execute on function public.admin_payouts() from public, anon;
 revoke execute on function public.admin_mark_paid(uuid) from public, anon;
 grant execute on function public.admin_payouts() to authenticated;
 grant execute on function public.admin_mark_paid(uuid) to authenticated;
+revoke execute on function public.coupon_discount(text, text, uuid, numeric) from public, anon, authenticated;
+revoke execute on function public.redeem_coupon(text, text, uuid, numeric) from public, anon, authenticated;
+revoke execute on function public.release_coupon(text, uuid) from public, anon, authenticated;
+revoke execute on function public.reward_referrer(uuid) from public, anon, authenticated;
+revoke execute on function public.audit_admin_change() from public, anon, authenticated;
+revoke execute on function public.preview_coupon(text, text, numeric) from public, anon;
+grant execute on function public.preview_coupon(text, text, numeric) to authenticated;
+revoke execute on function public.admin_broadcast(text, text, text, text, text) from public, anon;
+grant execute on function public.admin_broadcast(text, text, text, text, text) to authenticated;
+revoke execute on function public.admin_analytics(int) from public, anon;
+grant execute on function public.admin_analytics(int) to authenticated;
 revoke execute on function public.admin_stats() from public, anon;
 revoke execute on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
@@ -1537,6 +1908,8 @@ insert into public.platform_settings (key, value) values
   ('image_model', '""'),
   ('online_payment_enabled', 'true'),
   ('commission_percent', '15'),
+  ('referral_reward_percent', '50'),
+  ('videos_require_approval', 'false'),
   -- المكالمة اللحظية: auto = Gemini Live لو في مفتاح Gemini، وإلا OpenAI Realtime
   ('realtime_provider', '"auto"'),
   ('realtime_model_gemini', '"gemini-live-2.5-flash-preview"'),

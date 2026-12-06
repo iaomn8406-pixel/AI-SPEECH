@@ -9,6 +9,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { enroll, getCourse, getMyEnrollments } from '@/lib/market';
+import CouponField from '@/components/market/CouponField';
 import { resolveVideoSource } from '@/lib/video-url';
 import type { Course, CourseLesson, Enrollment } from '@/types/models';
 import { Lock, PlayCircle, Loader2, CheckCircle2, ArrowRight, Stethoscope, ExternalLink } from 'lucide-react';
@@ -26,6 +27,7 @@ function CourseDetailPage() {
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
   const me = AppStore.getProfile();
 
   const load = async () => {
@@ -46,11 +48,12 @@ function CourseDetailPage() {
     e?.preventDefault();
     if (!course) return;
     if (course.price_egp > 0 && !showPay) return setShowPay(true);
-    if (course.price_egp > 0 && ref.trim().length < 3) return setMsg('اكتب رقم عملية التحويل');
+    const due = Math.max(0, course.price_egp - (coupon?.discount || 0));
+    if (due > 0 && ref.trim().length < 3) return setMsg('اكتب رقم عملية التحويل');
     setBusy(true);
     setMsg('');
     try {
-      const r = await enroll(course.id, course.price_egp > 0 ? method : undefined, course.price_egp > 0 ? ref.trim() : undefined);
+      const r = await enroll(course.id, due > 0 ? method : undefined, due > 0 ? ref.trim() : undefined, coupon?.code);
       setMsg(r.status === 'active' ? 'تم الاشتراك ✓' : 'تم إرسال طلبك — هيتفعل بعد تأكيد الدفع');
       setShowPay(false);
       load();
@@ -105,7 +108,9 @@ function CourseDetailPage() {
             ) : (
               <form onSubmit={join} className="space-y-2">
                 {showPay && (
-                  <div className="space-y-2 animate-pop-in">
+                  <div className="space-y-2 animate-pop-in max-w-sm">
+                    <CouponField target="courses" amount={course.price_egp} onChange={setCoupon} />
+                    {coupon && <p className="text-sm font-black text-emerald-700">المطلوب بعد الخصم: {Math.max(0, course.price_egp - coupon.discount).toLocaleString('ar-EG')} ج.م</p>}
                     {AppStore.getSettings().payment_instructions && (
                       <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 whitespace-pre-wrap">{AppStore.getSettings().payment_instructions}</div>
                     )}

@@ -679,6 +679,8 @@ function VideosTab({ onLocked }: { onLocked: (f: { key: string; name: string }) 
               </div>
               <h3 className="font-black text-sm text-gray-900 line-clamp-2">{v.title_ar}</h3>
               {v.is_hidden && <p className="text-[11px] text-rose-600 font-bold">أخفته الإدارة</p>}
+              {v.approval_status === 'pending' && <p className="text-[11px] text-amber-600 font-bold">⏳ بانتظار مراجعة الإدارة قبل النشر</p>}
+              {v.approval_status === 'rejected' && <p className="text-[11px] text-rose-600 font-bold">الفيديو مرفوض من الإدارة</p>}
               <div className="flex items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1">
                   <Eye className="w-3.5 h-3.5" /> {v.views_count}

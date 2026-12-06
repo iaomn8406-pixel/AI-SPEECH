@@ -116,6 +116,7 @@ export interface EducationalVideo {
   storage_path?: string | null;
   visibility?: 'public' | 'followers';
   is_hidden?: boolean;
+  approval_status?: string;
   thumbnail_url?: string;
   thumbnail_emoji?: string;
   duration_label?: string;
@@ -442,6 +443,8 @@ export interface PlatformSettings {
   ai_provider: string;
   ai_model: string;
   yearly_discount_note: string;
+  referral_reward_percent?: number;
+  videos_require_approval?: boolean;
 }
 
 // ======================= المرحلة 2 =======================

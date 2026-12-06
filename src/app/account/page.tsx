@@ -10,6 +10,7 @@ import type { Plan, PlatformFeature } from '@/types/models';
 import { Crown, User, Gauge, Receipt, Save, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import NotificationPrefsCard from '@/components/common/NotificationPrefsCard';
+import ReferralCard from '@/components/common/ReferralCard';
 
 const STATUS: Record<string, [string, string]> = {
   pending: ['بانتظار المراجعة', 'bg-amber-100 text-amber-800'],
@@ -86,6 +87,7 @@ export default function AccountPage() {
           </div>
         )}
         <NotificationPrefsCard />
+        {profile.role !== 'admin' && <ReferralCard />}
 
         <section className="bg-gradient-to-l from-indigo-600 to-purple-700 text-white rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

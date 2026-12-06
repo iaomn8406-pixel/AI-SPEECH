@@ -32,11 +32,23 @@ export async function POST(req: NextRequest) {
 
   const { data: sub, error } = await ctx.supabase
     .from('subscriptions')
-    .insert({ user_id: ctx.user.id, plan_id: b.plan_id, billing_cycle: cycle, currency: 'EGP', payment_method: 'دفع أونلاين (Paymob)', payment_provider: 'paymob' })
+    .insert({
+      user_id: ctx.user.id,
+      plan_id: b.plan_id,
+      billing_cycle: cycle,
+      currency: 'EGP',
+      payment_method: 'دفع أونلاين (Paymob)',
+      payment_provider: 'paymob',
+      coupon_code: typeof b.coupon_code === 'string' ? b.coupon_code.slice(0, 40) : null,
+    })
     .select('*')
     .single();
   if (error || !sub) return NextResponse.json({ error: error?.message || 'تعذر إنشاء الطلب' }, { status: 400 });
-  if (Number(sub.amount) <= 0) return NextResponse.json({ error: 'الباقة دي مجانية' }, { status: 400 });
+  if (Number(sub.amount) <= 0) {
+    // الكوبون غطّى المبلغ كله → تفعيل مباشر من غير دفع
+    await admin.from('subscriptions').update({ status: 'active', admin_note: 'مجاني بكوبون' }).eq('id', sub.id);
+    return NextResponse.json({ url: `${appUrl(req)}/account?payment=success`, amount: 0 });
+  }
 
   const { data: plan } = await admin.from('plans').select('name_ar').eq('id', sub.plan_id).maybeSingle();
   const base = appUrl(req);

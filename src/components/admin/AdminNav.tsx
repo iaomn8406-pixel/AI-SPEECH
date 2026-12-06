@@ -3,10 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Crown, Cpu, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp } from 'lucide-react';
 
 const LINKS = [
   { href: '/admin', label: 'نظرة عامة والمستخدمين', icon: LayoutDashboard },
+  { href: '/admin/growth', label: 'النمو والتحليلات', icon: TrendingUp },
   { href: '/admin/plans', label: 'الباقات والأسعار والمميزات', icon: Crown },
   { href: '/admin/ai-settings', label: 'الذكاء الاصطناعي', icon: Cpu },
   { href: '/admin/curriculum', label: 'المنهج والجلسات', icon: BookOpen },

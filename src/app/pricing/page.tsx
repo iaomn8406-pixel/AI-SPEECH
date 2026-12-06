@@ -10,6 +10,7 @@ import { convertPrice, formatPrice, type Currency } from '@/lib/pricing/format';
 import type { Audience, Plan, PlanFeature, PlatformFeature, PlatformSettings } from '@/types/models';
 import { Check, X, Crown, Loader2, Sparkles, Stethoscope, Users, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
+import CouponField from '@/components/market/CouponField';
 
 export default function PricingPage() {
   const { ready } = useStoreVersion();
@@ -211,6 +212,12 @@ function CheckoutModal({
   const [payCfg, setPayCfg] = useState<{ online: boolean; manual: boolean } | null>(null);
   const [mode, setMode] = useState<'online' | 'manual'>('online');
   const [phone, setPhone] = useState(AppStore.getProfile()?.phone || '');
+  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
+  // الكوبون بيتحسب بالجنيه؛ لو العرض بالدولار نحوّل الخصم
+  const rate = AppStore.getSettings().usd_egp_rate || 50;
+  const discountShown = coupon ? (currency === 'USD' ? Math.round((coupon.discount / rate) * 100) / 100 : coupon.discount) : 0;
+  const finalAmount = Math.max(0, amount - discountShown);
+  const amountEgp = currency === 'USD' ? Math.ceil(amount * rate) : amount;
 
   useEffect(() => {
     fetch('/api/payments/config')
@@ -229,7 +236,7 @@ function CheckoutModal({
       const res = await fetch('/api/payments/paymob/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan_id: plan.id, billing_cycle: cycle, phone }),
+        body: JSON.stringify({ plan_id: plan.id, billing_cycle: cycle, phone, coupon_code: coupon?.code }),
       });
       const d = await res.json();
       if (!res.ok || !d.url) throw new Error(d.error || 'تعذر فتح صفحة الدفع');
@@ -250,7 +257,7 @@ function CheckoutModal({
     setBusy(true);
     setError('');
     try {
-      await AppStore.requestSubscription({ plan_id: plan.id, billing_cycle: cycle, currency, payment_method: method, payment_reference: reference.trim() });
+      await AppStore.requestSubscription({ plan_id: plan.id, billing_cycle: cycle, currency, payment_method: method, payment_reference: reference.trim(), coupon_code: coupon?.code });
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إرسال الطلب');
@@ -276,9 +283,11 @@ function CheckoutModal({
             <div>
               <h3 className="text-lg font-black">الاشتراك في باقة {plan.name_ar}</h3>
               <p className="text-sm text-gray-600">
-                المبلغ المطلوب: <b className="text-indigo-700">{formatPrice(amount, currency)}</b> ({cycle === 'yearly' ? 'سنوي' : 'شهري'})
+                المبلغ المطلوب: <b className="text-indigo-700">{formatPrice(finalAmount, currency)}</b> ({cycle === 'yearly' ? 'سنوي' : 'شهري'})
+                {coupon && <span className="text-gray-400 line-through mr-2">{formatPrice(amount, currency)}</span>}
               </p>
             </div>
+            <CouponField target="subscriptions" amount={amountEgp} onChange={setCoupon} />
             {!payCfg ? (
               <div className="flex justify-center py-4">
                 <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
@@ -326,7 +335,7 @@ function CheckoutModal({
             {error && <p className="text-xs text-rose-600 font-bold">{error}</p>}
             <div className="flex gap-2">
               <button type="submit" disabled={busy || !payCfg || (!payCfg.online && !payCfg.manual)} className="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-black text-sm disabled:opacity-60">
-                {busy ? 'جاري التحويل...' : mode === 'online' ? `ادفع ${formatPrice(amount, currency)}` : 'تأكيد طلب الاشتراك'}
+                {busy ? 'جاري التحويل...' : mode === 'online' ? `ادفع ${formatPrice(finalAmount, currency)}` : 'تأكيد طلب الاشتراك'}
               </button>
               <button type="button" onClick={onClose} className="px-4 rounded-xl bg-slate-100 font-bold text-sm">
                 إلغاء
