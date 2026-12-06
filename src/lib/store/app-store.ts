@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
+import { pageEnabled, type PageKey } from '@/lib/site/pages';
 import type {
   AppNotification,
   AppProfile,
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   yearly_discount_note: '',
   referral_reward_percent: 50,
   videos_require_approval: false,
+  page_visibility: {},
 };
 
 type StoreEvent =
@@ -419,6 +421,22 @@ export class AppStore {
   // ----------------------------------------------------------- settings/AI
   static getSettings(): PlatformSettings {
     return this.state.settings;
+  }
+
+  /** الصفحة ظاهرة للمستخدم الحالي؟ (الأدمن بيشوف كل حاجة) */
+  static isPageVisible(key: PageKey): boolean {
+    return this.isAdmin() || pageEnabled(this.state.settings.page_visibility, key);
+  }
+
+  /** الأدمن: إظهار/إخفاء صفحة */
+  static async setPageVisibility(key: PageKey, on: boolean) {
+    const sb = this.supabase;
+    if (!sb) throw new Error('غير متصل');
+    const next = { ...(this.state.settings.page_visibility || {}), [key]: on };
+    const { error } = await sb.from('platform_settings').upsert({ key: 'page_visibility', value: next, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    this.state.settings = { ...this.state.settings, page_visibility: next };
+    this.emit('plans-updated');
   }
 
   /** حالة خدمات الـ AI: كتابة / صوت / سماع / صور */

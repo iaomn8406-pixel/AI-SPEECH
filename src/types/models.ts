@@ -452,6 +452,8 @@ export interface PlatformSettings {
   yearly_discount_note: string;
   referral_reward_percent?: number;
   videos_require_approval?: boolean;
+  /** إظهار/إخفاء صفحات الموقع (books, videos, …) */
+  page_visibility?: Record<string, boolean>;
 }
 
 // ======================= المرحلة 2 =======================
@@ -620,4 +622,31 @@ export interface Enrollment {
   course_title: string;
   user_name: string;
   specialist_id: string;
+}
+
+// ======================= المرحلة 7: الكتب =======================
+export type BookAudience = 'everyone' | SessionAudience;
+
+export interface BookPage {
+  text: string;
+  image_prompt?: string;
+  image_url?: string;
+}
+
+export interface Book {
+  id: string;
+  created_by: string;
+  title: string;
+  description: string;
+  category?: string | null;
+  age_range?: string | null;
+  cover_url?: string | null;
+  /** وصف ثابت للشخصيات والأسلوب بالإنجليزي عشان كل الصور تطلع متناسقة */
+  art_style?: string;
+  cover_prompt?: string;
+  pages: BookPage[];
+  audience: BookAudience[];
+  is_published: boolean;
+  created_at: string;
+  updated_at?: string;
 }

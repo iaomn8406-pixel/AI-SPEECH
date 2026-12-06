@@ -6,6 +6,7 @@ import { Home, Sparkles, Bot, UserCircle2, Video, Stethoscope, ShieldAlert, Crow
 import Link from 'next/link';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
+import { pageEnabled, pageKeyForHref } from '@/lib/site/pages';
 
 export default function MobileNav() {
   const pathname = usePathname();
@@ -51,7 +52,12 @@ export default function MobileNav() {
   return (
     <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-indigo-100 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] pb-safe">
       <div className="flex items-center justify-around h-16 px-1">
-        {tabs.map((tab) => {
+        {tabs
+          .filter((t) => {
+            const key = pageKeyForHref(t.href);
+            return !key || pageEnabled(AppStore.getSettings().page_visibility, key);
+          })
+          .map((tab) => {
           const isActive = pathname === tab.href;
           const Icon = tab.icon;
           if (tab.isCenter) {

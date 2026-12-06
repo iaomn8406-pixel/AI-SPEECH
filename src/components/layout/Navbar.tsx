@@ -9,6 +9,7 @@ import BrandLogo from '@/components/common/BrandLogo';
 import NotificationsBell from './NotificationsBell';
 import MessagesIcon from './MessagesIcon';
 import Link from 'next/link';
+import { pageEnabled, pageKeyForHref } from '@/lib/site/pages';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -31,11 +32,15 @@ export default function Navbar() {
     { href: '/videos', label: 'الفيديوهات' },
     { href: '/specialists', label: 'الأخصائيين' },
     { href: '/courses', label: 'الكورسات' },
+    { href: '/books', label: 'الكتب' },
     { href: '/pricing', label: 'الباقات' },
     ...(role === 'admin' ? [{ href: '/admin', label: 'لوحة الإدارة' }] : []),
     ...(role === 'specialist' ? [{ href: '/specialist', label: 'لوحة الأخصائي' }] : []),
     ...(role === 'parent' ? [{ href: '/parent', label: 'لوحتي' }] : []),
-  ];
+  ].filter((l) => {
+    const key = pageKeyForHref(l.href);
+    return !key || pageEnabled(AppStore.getSettings().page_visibility, key);
+  });
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-2xs">
@@ -47,14 +52,14 @@ export default function Navbar() {
             </Link>
           </div>
 
-          <nav className="hidden xl:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1">
             {navLinks.map((link) => {
               const isActive = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href));
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`relative px-3 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all after:absolute after:bottom-0.5 after:right-3 after:left-3 after:h-0.5 after:rounded-full after:bg-indigo-500 after:transition-transform after:duration-300 after:origin-center ${isActive ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'} ${
+                  className={`relative px-2.5 2xl:px-3 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all after:absolute after:bottom-0.5 after:right-3 after:left-3 after:h-0.5 after:rounded-full after:bg-indigo-500 after:transition-transform after:duration-300 after:origin-center ${isActive ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'} ${
                     isActive ? 'bg-indigo-50 text-indigo-700 shadow-2xs' : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
                   }`}
                 >

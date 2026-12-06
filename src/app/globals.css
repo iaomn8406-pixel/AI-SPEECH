@@ -288,3 +288,18 @@ main select:focus {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
 }
+
+/* بوب أب سارة (تسقيف / حاول تاني) */
+@keyframes saraPopIn {
+  0% { opacity: 0; transform: translateY(40px) scale(0.85); }
+  60% { opacity: 1; transform: translateY(-6px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes saraPopOut {
+  to { opacity: 0; transform: translateY(30px) scale(0.9); }
+}
+.sara-pop-in { animation: saraPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sara-pop-out { animation: saraPopOut 0.35s ease-in both; }
+@media (prefers-reduced-motion: reduce) {
+  .sara-pop-in, .sara-pop-out { animation-duration: 0.01ms; }
+}

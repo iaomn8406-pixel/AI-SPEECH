@@ -10,6 +10,7 @@ import { MicListener, recordOneUtterance, blobToBase64, micErrorMessage } from '
 import MascotAvatar from '@/components/child/MascotAvatar';
 import ActivityRenderer, { SpokenFeedbackState } from './ActivityRenderer';
 import CelebrationModal from './CelebrationModal';
+import SaraPopup, { type SaraPopupData } from '@/components/avatar/SaraPopup';
 import LiveCallSession from './LiveCallSession';
 import InteractiveReadingTrainer from '@/components/reading/InteractiveReadingTrainer';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
@@ -44,6 +45,20 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   const [celebration, setCelebration] = useState<{ accuracy: number; streak: number; newBadges: Badge[] }>({ accuracy: 0, streak: 0, newBadges: [] });
   const [lockedFeature, setLockedFeature] = useState<{ key: string; name: string }>({ key: 'live_call', name: 'مكالمة الأخصائية الذكية' });
   const [hasInteracted, setHasInteracted] = useState(false);
+  // سارة بتظهر تسقّف أو زعلانة وتقول "حاول تاني"
+  const [saraPopup, setSaraPopup] = useState<SaraPopupData | null>(null);
+  const afterPopupRef = useRef<(() => void) | null>(null);
+  const lastSadRef = useRef(0);
+  const lastActionRef = useRef(0);
+  const showSara = (kind: SaraPopupData['kind'], text: string, say = false, after?: () => void) => {
+    afterPopupRef.current = after || null;
+    setSaraPopup({ kind, text, say, id: Date.now() });
+  };
+  const showTryAgain = (text = 'حاول تاني! 💪', say = false) => {
+    if (Date.now() - lastSadRef.current < 12000) return;
+    lastSadRef.current = Date.now();
+    showSara('sad', text, say);
+  };
 
   const activeChild = DemoStore.getActiveChild();
   const currentActivity: SessionActivity = session.activities[currentIdx] || session.activities[0];
@@ -292,6 +307,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
 
   const applySpeechResult = (r: { score: number; isMatch: boolean; isUnclear: boolean; heard: string; target: string; aiFeedback?: string }) => {
     setAttempts(prev => prev + 1);
+    lastActionRef.current = Date.now();
     const target = r.target;
     const heardNote = r.heard ? ` (سمعتك بتقول: «${r.heard}»)` : '';
     const analysis = { similarityScore: r.score, isMatch: r.isMatch, isUnclear: !r.isMatch && r.isUnclear, isWrong: !r.isMatch && !r.isUnclear };
@@ -309,6 +325,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       setMascotState('idle');
       // Speak correction
       playPrompt(r.aiFeedback || `نطق غير صحيح يا بطل، اسمع الكلمة جيداً: ${target}، وحاول مرة أخرى.`);
+      showTryAgain();
       return;
     }
 
@@ -361,6 +378,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
 
   const handleOptionAnswer = (isCorrect: boolean) => {
     setHasInteracted(true);
+    lastActionRef.current = Date.now();
     setAttempts(prev => prev + 1);
     if (isCorrect) {
       setCorrectAttempts(2); // Option choices completed
@@ -383,11 +401,13 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
         isCorrect: false,
       });
       playPrompt(currentActivity.encouragement_feedback_ar);
+      showTryAgain();
     }
   };
 
   const handleAdvanceToNext = () => {
     setHasInteracted(true);
+    lastActionRef.current = Date.now();
     if (currentIdx < session.activities.length - 1) {
       setCurrentIdx(prev => prev + 1);
     } else {
@@ -401,11 +421,19 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
     const correct = Math.round(scoreRef.current / 25);
     const totalAttempts = Math.max(attemptsRef.current, correct, 1);
     const accuracy = Math.min(100, Math.round((correct / totalAttempts) * 100));
+    const passed = accuracy >= 50;
+    let celebrate = () => setShowCelebration(true);
+    const popupDone = new Promise<void>((resolve) => {
+      if (passed) showSara('clap', 'برافو عليك! خلّصت الجلسة 👏', true, resolve);
+      else showSara('sad', 'قرّبت! حاول تاني وهتبقى أشطر 💪', true, resolve);
+    });
+    const reveal = () => popupDone.then(() => celebrate());
     if (!activeChild) {
       setCelebration({ accuracy, streak: 0, newBadges: [] });
-      setShowCelebration(true);
+      reveal();
       return;
     }
+    celebrate = () => setShowCelebration(true);
     const before = new Set(computeBadges(DemoStore.getSessionResults(activeChild.id)).filter((b) => b.earned).map((b) => b.id));
     await DemoStore.addSessionResult({
       child_id: activeChild.id,
@@ -426,8 +454,22 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       streak: computeStreak(results).current,
       newBadges: computeBadges(results).filter((b) => b.earned && !before.has(b.id)),
     });
-    setShowCelebration(true);
+    reveal();
   };
+
+  useEffect(() => {
+    if (!hasInteracted || showCelebration) return;
+    const t = setInterval(() => {
+      if (saraPopup || isSpeaking || isListening || isChecking) return;
+      if (!lastActionRef.current) lastActionRef.current = Date.now();
+      if (Date.now() - lastActionRef.current > 45000) {
+        lastActionRef.current = Date.now();
+        showTryAgain('يلا نكمّل؟ حاول تاني! 💪', true);
+      }
+    }, 5000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasInteracted, showCelebration, saraPopup, isSpeaking, isListening, isChecking]);
 
   const progressPct = Math.round(((currentIdx + 1) / session.activities.length) * 100);
 
@@ -645,6 +687,16 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
           </button>
         </div>
       </footer>
+
+      <SaraPopup
+        data={saraPopup}
+        onDone={() => {
+          setSaraPopup(null);
+          const next = afterPopupRef.current;
+          afterPopupRef.current = null;
+          next?.();
+        }}
+      />
 
       {/* Celebration Modal when complete */}
       <CelebrationModal

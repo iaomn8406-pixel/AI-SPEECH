@@ -6,7 +6,7 @@ const TYPES = ['listen_repeat', 'identify_image', 'choose_correct', 'match_word'
 /** ينظف الجلسة اللي رجعت من الـ AI ويضمن إنها صالحة للعرض */
 export function normalizeSession(raw: Record<string, unknown>, id: string): Session {
   const acts = Array.isArray(raw.activities) ? (raw.activities as Array<Record<string, unknown>>) : [];
-  const activities: SessionActivity[] = acts.slice(0, 10).map((a, i) => {
+  const activities: SessionActivity[] = acts.slice(0, 80).map((a, i) => {
     const type = (TYPES.includes(String(a.type)) ? a.type : 'listen_repeat') as SessionActivity['type'];
     const options = Array.isArray(a.options)
       ? (a.options as Array<Record<string, unknown>>).slice(0, 4).map((o, j) => ({
@@ -46,7 +46,7 @@ export function normalizeSession(raw: Record<string, unknown>, id: string): Sess
     title_en: 'Custom session',
     description_ar: String(raw.description_ar || '').slice(0, 600),
     description_en: '',
-    duration_minutes: Math.min(45, Math.max(5, Number(raw.duration_minutes) || activities.length * 3)),
+    duration_minutes: Math.min(240, Math.max(5, Number(raw.duration_minutes) || activities.length * 3)),
     difficulty,
     target_age_range: String(raw.target_age_range || '4-8 سنوات').slice(0, 40),
     target_skills_ar: Array.isArray(raw.target_skills_ar) ? (raw.target_skills_ar as unknown[]).map(String).slice(0, 6) : [],

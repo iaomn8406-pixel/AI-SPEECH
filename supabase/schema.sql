@@ -300,6 +300,28 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 create index if not exists idx_custom_sessions_owner on public.custom_sessions(created_by, created_at desc);
 
+-- الكتب المصورة (الأدمن من غير حدود، والأخصائي وولي الأمر بحدود الباقة)
+create table if not exists public.books (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  title text not null check (length(title) between 2 and 200),
+  description text not null default '' check (length(description) <= 2000),
+  category text,
+  age_range text,
+  cover_url text,
+  art_style text check (length(art_style) <= 1000),
+  cover_prompt text check (length(cover_prompt) <= 1000),
+  pages jsonb not null default '[]' check (jsonb_typeof(pages) = 'array' and jsonb_array_length(pages) <= 80),
+  -- everyone = أي حد (حتى من غير حساب)، والباقي زي جمهور الجلسات
+  audience text[] not null default '{}'
+    check (audience <@ array['everyone', 'students', 'specialists', 'my_students', 'followers', 'subscribers']::text[]),
+  is_published boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_books_owner on public.books(created_by, created_at desc);
+create index if not exists idx_books_published on public.books(is_published, created_at desc);
+
 -- =========================================================================
 -- 3) الأخصائيين: متابعة، فيديوهات، منشورات، إشعارات
 -- =========================================================================
@@ -1585,6 +1607,7 @@ alter table public.session_results enable row level security;
 alter table public.child_goals enable row level security;
 alter table public.consultation_messages enable row level security;
 alter table public.custom_sessions enable row level security;
+alter table public.books enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -1711,6 +1734,18 @@ create policy custom_sessions_insert on public.custom_sessions for insert with c
 create policy custom_sessions_update on public.custom_sessions for update using (created_by = auth.uid() or public.is_admin())
   with check ((created_by = auth.uid() or public.is_admin()) and (is_public = false or public.is_admin()) and public.custom_session_audience_ok(audience));
 create policy custom_sessions_delete on public.custom_sessions for delete using (created_by = auth.uid() or public.is_admin());
+
+-- books: صاحب الكتاب والأدمن دايماً، والباقي لو منشور وهو من جمهوره
+create policy books_select on public.books for select using (
+  created_by = auth.uid() or public.is_admin()
+  or (is_published and ('everyone' = any(audience) or public.can_view_custom_session(created_by, audience)))
+);
+create policy books_insert on public.books for insert with check (
+  created_by = auth.uid() and public.custom_session_audience_ok(audience)
+);
+create policy books_update on public.books for update using (created_by = auth.uid() or public.is_admin())
+  with check ((created_by = auth.uid() or public.is_admin()) and public.custom_session_audience_ok(audience));
+create policy books_delete on public.books for delete using (created_by = auth.uid() or public.is_admin());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -1987,6 +2022,7 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('ai_homework', 'parent', 'واجب منزلي بالصور', 'واجب يومي بصور مرسومة مخصوص لطفلك', '🖍️', true, 'واجب شهرياً', 13),
   ('realtime_call', 'parent', 'المكالمة اللحظية', 'مكالمة صوتية فورية بدون أي تأخير، زي مكالمة حقيقية', '⚡', true, 'دقيقة يومياً', 14),
   ('specialist_chat', 'parent', 'الشات مع الأخصائي', 'رسائل مباشرة مع أخصائي طفلك', '💬', false, null, 15),
+  ('ai_books', 'parent', 'كتب مصورة بالذكاء الاصطناعي', 'اعمل كتاب قصة مصور لطفلك عن الحرف أو المهارة اللي محتاجها', '📚', true, 'كتاب شهرياً', 16),
   -- الأخصائي
   ('spec_children', 'specialist', 'إدارة حالات الأطفال', 'متابعة الأطفال المرتبطين بكودك وكتابة الملاحظات', '🗂️', false, 'حالة', 1),
   ('spec_goals', 'specialist', 'الأهداف العلاجية', 'إضافة واعتماد أهداف علاجية لكل طفل', '🎯', false, null, 2),
@@ -1998,6 +2034,7 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('spec_bookings', 'specialist', 'الحجز الأونلاين والجلسات المرئية', 'أولياء الأمور يحجزوا مواعيدك والجلسة بالفيديو جوه المنصة', '📅', false, null, 8),
   ('spec_courses', 'specialist', 'بيع الكورسات', 'اعمل كورسات مدفوعة من فيديوهاتك وبيعها على المنصة', '🎓', false, 'كورس', 9),
   ('spec_chat', 'specialist', 'الشات مع أولياء الأمور', 'رسائل مباشرة مع أولياء أمور الأطفال اللي بتتابعهم', '💬', false, null, 10),
+  ('spec_books', 'specialist', 'كتب مصورة بالذكاء الاصطناعي', 'اعمل كتب قصص مصورة وانشرها لطلابك أو متابعينك', '📚', true, 'كتاب شهرياً', 12),
   ('spec_session_builder', 'specialist', 'بناء جلسات بالذكاء الاصطناعي', 'شات مع مساعد AI يبني جلسة كاملة وتنشرها لطلابك أو متابعينك أو المشتركين معاك', '🪄', true, 'جلسة شهرياً', 11)
 on conflict (key) do nothing;
 
@@ -2088,7 +2125,13 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('parent-family', 'specialist_chat', true, null),
   ('spec-free', 'spec_session_builder', true, 2),
   ('spec-pro', 'spec_session_builder', true, 20),
-  ('spec-clinic', 'spec_session_builder', true, null)
+  ('spec-clinic', 'spec_session_builder', true, null),
+  ('parent-free', 'ai_books', false, null),
+  ('parent-plus', 'ai_books', true, 3),
+  ('parent-family', 'ai_books', true, 10),
+  ('spec-free', 'spec_books', true, 1),
+  ('spec-pro', 'spec_books', true, 10),
+  ('spec-clinic', 'spec_books', true, null)
 on conflict (plan_id, feature_key) do nothing;
 
 -- =========================================================================
