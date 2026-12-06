@@ -18,13 +18,21 @@ type Clip = (typeof SARA_CLIPS)[number];
 
 const GESTURE_CLIP: Record<string, Clip> = { clap: 'clap', laugh: 'laugh', wave: 'wave', nod: 'nod', shake: 'shake' };
 const MOOD_CLIP: Record<string, Clip> = { sad: 'sad', thinking: 'thinking', surprised: 'surprised', happy: 'happy', encourage: 'nod' };
-/** مقاطع بديلة لو المقطع المطلوب مش متولّد */
-const FALLBACK: Partial<Record<Clip, Clip>> = { laugh: 'happy', happy: 'laugh', surprised: 'happy', shake: 'nod', wave: 'happy', 'look-left': 'idle', 'look-right': 'idle' };
+/** مقاطع بديلة بالترتيب لو المقطع المطلوب مش متولّد (idle فيه هزة راس خفيفة وبصّة اهتمام) */
+const FALLBACK: Partial<Record<Clip, Clip[]>> = {
+  laugh: ['happy'],
+  happy: ['laugh'],
+  surprised: ['happy', 'laugh'],
+  thinking: ['idle'],
+  nod: ['idle'],
+  shake: ['nod', 'idle'],
+  wave: ['happy', 'laugh'],
+};
 
 let available: Promise<Set<Clip>> | null = null;
 function loadAvailable(): Promise<Set<Clip>> {
   if (!available) {
-    available = fetch(`${BASE}/manifest.json`, { cache: 'force-cache' })
+    available = fetch(`${BASE}/manifest.json`, { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : []))
       .then((list: string[]) => new Set(list.filter((c): c is Clip => (SARA_CLIPS as readonly string[]).includes(c))))
       .catch(() => new Set<Clip>());
@@ -57,8 +65,7 @@ export default function RealSaraAvatar({ signals, className = '' }: { signals: R
 
     const resolve = (c: Clip): Clip | null => {
       if (clips.has(c)) return c;
-      const f = FALLBACK[c];
-      return f && clips.has(f) ? f : null;
+      return (FALLBACK[c] || []).find((f) => clips.has(f)) || null;
     };
 
     const play = (want: Clip, loop: boolean) => {
@@ -113,7 +120,11 @@ export default function RealSaraAvatar({ signals, className = '' }: { signals: R
       if (s.gesture && s.gestureAt !== lastGestureAt) {
         lastGestureAt = s.gestureAt;
         const c = GESTURE_CLIP[s.gesture];
-        if (c && play(c, false)) return;
+        if (c && play(c, false)) {
+          // الشعور اللي جه مع الحركة (تسقيف ← فرحانة) مايلغيش مقطع الحركة نفسه
+          lastMoodUntil = s.moodUntil;
+          return;
+        }
       }
       // ٢) شعور جديد
       if (s.moodUntil !== lastMoodUntil && s.moodUntil > now) {
