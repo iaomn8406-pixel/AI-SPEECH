@@ -12,6 +12,7 @@ import { isValidVideoUrl, resolveVideoSource } from '@/lib/video-url';
 import SessionNoteRecorder from '@/components/specialist/SessionNoteRecorder';
 import ScheduleTab from '@/components/specialist/ScheduleTab';
 import CoursesTab from '@/components/specialist/CoursesTab';
+import SessionsTab from '@/components/specialist/SessionsTab';
 import ReviewsSection from '@/components/market/ReviewsSection';
 import HomeworkCard from '@/components/parent/HomeworkCard';
 import type { Child, ChildGoal } from '@/types/models';
@@ -46,10 +47,11 @@ import {
   CalendarDays,
   GraduationCap,
   Star,
+  Wand2,
 } from 'lucide-react';
 import Link from 'next/link';
 
-type Tab = 'children' | 'schedule' | 'courses' | 'videos' | 'posts' | 'reviews' | 'profile';
+type Tab = 'children' | 'schedule' | 'sessions' | 'courses' | 'videos' | 'posts' | 'reviews' | 'profile';
 
 const LEVELS: Array<{ key: keyof Child; label: string }> = [
   { key: 'pronunciation_level', label: 'النطق' },
@@ -169,6 +171,7 @@ export default function SpecialistDashboardPage() {
             [
               ['children', 'الحالات', Baby],
               ['schedule', 'المواعيد والحجوزات', CalendarDays],
+              ['sessions', 'جلساتي', Wand2],
               ['courses', 'الكورسات', GraduationCap],
               ['videos', 'فيديوهاتي', Video],
               ['posts', 'النصائح', MessageSquare],
@@ -248,6 +251,7 @@ export default function SpecialistDashboardPage() {
           ))}
 
         {tab === 'schedule' && <ScheduleTab onLocked={() => setLocked({ key: 'spec_bookings', name: 'الحجز الأونلاين' })} />}
+        {tab === 'sessions' && <SessionsTab onLocked={() => setLocked({ key: 'spec_session_builder', name: 'بناء جلسات بالذكاء الاصطناعي' })} />}
         {tab === 'courses' && <CoursesTab onLocked={() => setLocked({ key: 'spec_courses', name: 'بيع الكورسات' })} />}
         {tab === 'reviews' && (
           <div className="space-y-3">

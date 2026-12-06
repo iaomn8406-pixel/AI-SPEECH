@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
 import AdminNav from '@/components/admin/AdminNav';
-import SessionBuilder from '@/components/admin/SessionBuilder';
+import SessionBuilder, { AUDIENCE_LABELS } from '@/components/admin/SessionBuilder';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import { PREBUILT_SPECIALIZATIONS, PREBUILT_LEARNING_PATHS } from '@/lib/demo/prebuilt-curriculum';
@@ -19,7 +19,9 @@ import {
   CheckCircle2, 
   Loader2,
   Trash2,
-  Bot
+  Bot,
+  Pencil,
+  Eye
 } from 'lucide-react';
 
 export default function AdminCurriculumPage() {
@@ -27,6 +29,7 @@ export default function AdminCurriculumPage() {
   const [selectedSpec, setSelectedSpec] = useState<SpecializationSlug>('speech-language');
   const [isGenerating, setIsGenerating] = useState(false);
   const [showGenModal, setShowGenModal] = useState(false);
+  const [editing, setEditing] = useState<Session | null>(null);
 
   // Form states for AI generation
   const [genSkill, setGenSkill] = useState('');
@@ -145,7 +148,13 @@ export default function AdminCurriculumPage() {
                   </div>
 
                   <h4 className="font-black text-base text-gray-900 mb-2">{s.title_ar}</h4>
-                  <p className="text-xs text-gray-600 leading-relaxed mb-4 line-clamp-2">{s.description_ar}</p>
+                  <p className="text-xs text-gray-600 leading-relaxed mb-3 line-clamp-2">{s.description_ar}</p>
+                  {s.is_generated && s.audience && (
+                    <p className="text-[11px] font-bold text-emerald-700 mb-3 flex flex-wrap items-center gap-1">
+                      <Eye className="w-3.5 h-3.5" />
+                      {s.audience.length ? s.audience.map((a) => AUDIENCE_LABELS[a]).join(' • ') : 'مسودة (مش ظاهرة لحد)'}
+                    </p>
+                  )}
 
                   <div className="space-y-1 mb-4">
                     <p className="text-[11px] font-bold text-gray-500">الأنشطة المضمنة ({s.activities.length}):</p>
@@ -159,6 +168,32 @@ export default function AdminCurriculumPage() {
                   </div>
                 </div>
 
+                {s.is_generated && s.audience && (
+                  <div className="flex gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(s);
+                        setShowGenModal(true);
+                      }}
+                      className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-1.5"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> تعديل بالشات
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`حذف جلسة «${s.title_ar}»؟ مش هتظهر لحد تاني.`)) return;
+                        await DemoStore.deleteGeneratedSession(s.id);
+                        setSessions(DemoStore.getSessions());
+                      }}
+                      aria-label="حذف الجلسة"
+                      className="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
                 <a
                   href={`/sessions/${s.id}`}
                   className="w-full py-2.5 bg-gray-100 hover:bg-indigo-600 hover:text-white text-gray-800 font-bold text-xs rounded-xl text-center transition-colors flex items-center justify-center gap-1.5"
@@ -174,7 +209,12 @@ export default function AdminCurriculumPage() {
         {/* AI Session Generation Modal */}
         {showGenModal && (
           <SessionBuilder
-            onClose={() => setShowGenModal(false)}
+            role="admin"
+            initial={editing}
+            onClose={() => {
+              setShowGenModal(false);
+              setEditing(null);
+            }}
             onSaved={(sess) => {
               setSelectedSpec(sess.specialization_slug);
               setSessions(DemoStore.getSessions());

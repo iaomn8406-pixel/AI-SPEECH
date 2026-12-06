@@ -19,6 +19,7 @@ import type {
   PlatformFeature,
   PlatformSettings,
   Session,
+  SessionAudience,
   SessionResult,
   SpecialistDirectoryEntry,
   SpecialistPost,
@@ -340,7 +341,12 @@ export class AppStore {
       goals: (goals.data as ChildGoal[]) || [],
       results: (results.data as SessionResult[]) || [],
       consultation: ((consultation.data as unknown[]) || []).map(mapMessage),
-      customSessions: ((custom.data as Array<{ data: Session }>) || []).map((r) => r.data),
+      customSessions: ((custom.data as Array<{ data: Session; audience?: string[] | null; created_by?: string | null; is_public?: boolean }>) || []).map((r) => ({
+        ...r.data,
+        audience: (r.audience || []) as SessionAudience[],
+        owner_id: r.created_by || undefined,
+        is_shared: Boolean(r.is_public) || (r.audience || []).length > 0,
+      })),
       categories: (categories.data as VideoCategory[]) || [],
       videos: ((videos.data as unknown[]) || []).map(mapVideo),
       posts: ((posts.data as unknown[]) || []).map(mapPost),
@@ -731,6 +737,26 @@ export class AppStore {
     const { error } = await sb.from('custom_sessions').insert({ id: session.id, data: session, is_public: isPublic });
     if (error) throw new Error(error.message);
     this.state.customSessions = [session, ...this.state.customSessions];
+  }
+
+  /** حفظ (أو تعديل) جلسة معمولة بالـ AI مع تصنيفها ومين يشوفها (السيرفر + RLS بيتأكدوا من الصلاحية) */
+  static async saveCustomSession(session: Session, audience: SessionAudience[], category?: string) {
+    const res = await fetch('/api/sessions/custom', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session, audience, category: category || session.specialization_slug }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.session) throw new Error(d.error || 'تعذر الحفظ');
+    const saved = d.session as Session;
+    this.state.customSessions = [saved, ...this.state.customSessions.filter((s) => s.id !== saved.id)];
+    return saved;
+  }
+
+  /** الجلسات اللي المستخدم الحالي عملها بنفسه */
+  static getMyCustomSessions(): Session[] {
+    const id = this.state.profile?.id;
+    return this.state.customSessions.filter((s) => s.owner_id === id);
   }
 
   /** الجلسة اتحفظت بالفعل من السيرفر (/api/ai/generate-session) — نضيفها للذاكرة بس */

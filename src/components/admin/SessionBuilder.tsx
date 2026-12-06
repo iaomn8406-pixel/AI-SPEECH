@@ -1,10 +1,23 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Send, X, Loader2, Wand2, ImageIcon, Save, User, RefreshCw, CheckCircle2, Mic, Square } from 'lucide-react';
+import { Bot, Send, X, Loader2, Wand2, ImageIcon, Save, User, RefreshCw, CheckCircle2, Mic, Square, Eye, Check } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { recordOneUtterance, blobToBase64, MicListener } from '@/lib/voice/mic';
-import type { Session } from '@/types/models';
+import { PREBUILT_SPECIALIZATIONS } from '@/lib/demo/prebuilt-curriculum';
+import type { Session, SessionAudience, SpecializationSlug } from '@/types/models';
+
+export const AUDIENCE_LABELS: Record<SessionAudience, string> = {
+  students: 'الطلاب وأولياء الأمور',
+  specialists: 'الأخصائيين',
+  my_students: 'طلابي',
+  followers: 'متابعيني',
+  subscribers: 'المشتركين معايا',
+};
+const AUDIENCES: Record<'admin' | 'specialist', SessionAudience[]> = {
+  admin: ['students', 'specialists'],
+  specialist: ['my_students', 'followers', 'subscribers'],
+};
 
 interface Msg {
   role: 'user' | 'assistant';
@@ -18,12 +31,28 @@ const STARTERS = [
   'جلسة قراءة: الحركات القصيرة (فتحة/ضمة/كسرة) للصف الأول',
 ];
 
-/** حوار مع الـ AI لبناء جلسة كاملة بالصور، وبعدين نشرها لكل المستخدمين */
-export default function SessionBuilder({ onClose, onSaved }: { onClose: () => void; onSaved: (s: Session) => void }) {
-  const [messages, setMessages] = useState<Msg[]>([]);
+/** حوار مع الـ AI لبناء جلسة كاملة بالصور، وبعدين تحديد تصنيفها ومين يشوفها */
+export default function SessionBuilder({
+  onClose,
+  onSaved,
+  role = 'admin',
+  initial,
+}: {
+  onClose: () => void;
+  onSaved: (s: Session) => void;
+  role?: 'admin' | 'specialist';
+  initial?: Session | null;
+}) {
+  const [messages, setMessages] = useState<Msg[]>(() =>
+    initial ? [{ role: 'assistant', content: `فتحت جلسة «${initial.title_ar}». قولي عايز تعدّل إيه فيها.` }] : []
+  );
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(initial || null);
+  const [category, setCategory] = useState<SpecializationSlug>(initial?.specialization_slug || 'speech-language');
+  const [audience, setAudience] = useState<SessionAudience[]>(() =>
+    initial ? (initial.audience || []) : role === 'admin' ? ['students'] : ['my_students']
+  );
   const [imgProgress, setImgProgress] = useState<{ done: number; total: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +72,7 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
     setInput('');
     setBusy(true);
     try {
-      const res = await fetch('/api/admin/session-builder', {
+      const res = await fetch('/api/ai/session-builder', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -55,7 +84,11 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'فشل');
       setMessages((m) => [...m, { role: 'assistant', content: data.reply || (data.session ? 'جهزت الجلسة 👇' : '...') }]);
-      if (data.session) setSession(data.session);
+      if (data.session) {
+        // التعديل بيحافظ على نفس الجلسة (نفس المعرّف والصور اللي اترسمت)
+        setSession((prev) => (prev ? { ...data.session, id: prev.id, owner_id: prev.owner_id } : data.session));
+        if (!session) setCategory(data.session.specialization_slug);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'خطأ');
     } finally {
@@ -120,8 +153,8 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
     setSaving(true);
     setError('');
     try {
-      await AppStore.addGeneratedSession(session, true);
-      onSaved(session);
+      const saved = await AppStore.saveCustomSession({ ...session, specialization_slug: category }, audience, category);
+      onSaved(saved);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر الحفظ');
@@ -146,7 +179,7 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
 
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-5">
           {/* Chat */}
-          <div className={`lg:col-span-2 flex flex-col min-h-0 border-b lg:border-b-0 lg:border-l ${session ? 'h-[40dvh] lg:h-auto' : ''}`}>
+          <div className={`lg:col-span-2 flex flex-col min-h-0 border-b lg:border-b-0 lg:border-l ${session ? 'h-[34dvh] lg:h-auto' : ''}`}>
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
               {messages.length === 0 && (
                 <div className="space-y-3">
@@ -238,7 +271,45 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
                     </div>
                   ))}
                 </div>
-                <div className="p-3 sm:p-4 border-t flex flex-wrap items-center gap-2 bg-slate-50">
+                <div className="px-3 sm:px-4 pt-3 border-t bg-slate-50 space-y-2.5">
+                  <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-gray-700">
+                    <span className="shrink-0">التصنيف:</span>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as SpecializationSlug)}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold"
+                    >
+                      {PREBUILT_SPECIALIZATIONS.map((sp) => (
+                        <option key={sp.slug} value={sp.slug}>
+                          {sp.title_ar}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold text-gray-700 flex items-center gap-1 ml-1">
+                      <Eye className="w-3.5 h-3.5" /> تظهر لـ:
+                    </span>
+                    {AUDIENCES[role].map((a) => {
+                      const on = audience.includes(a);
+                      return (
+                        <button
+                          key={a}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setAudience((cur) => (on ? cur.filter((x) => x !== a) : [...cur, a]))}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1 transition-colors ${
+                            on ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-white border-gray-200 text-gray-700 hover:border-emerald-300'
+                          }`}
+                        >
+                          {on && <Check className="w-3 h-3" />} {AUDIENCE_LABELS[a]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {audience.length === 0 && <p className="text-[11px] text-amber-700 font-bold">من غير جمهور الجلسة هتتحفظ عندك بس كمسودة.</p>}
+                </div>
+                <div className="p-3 sm:p-4 flex flex-wrap items-center gap-2 bg-slate-50">
                   <button
                     type="button"
                     onClick={generateImages}
@@ -252,7 +323,7 @@ export default function SessionBuilder({ onClose, onSaved }: { onClose: () => vo
                     <RefreshCw className="w-4 h-4" /> بناء بديل
                   </button>
                   <button type="button" onClick={publish} disabled={saving || Boolean(imgProgress)} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-black flex items-center gap-2 disabled:opacity-60 mr-auto">
-                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} حفظ ونشر للجميع
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {audience.length ? 'حفظ ونشر' : 'حفظ كمسودة'}
                   </button>
                 </div>
               </>

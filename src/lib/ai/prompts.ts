@@ -65,7 +65,7 @@ export function childAgentPrompt(child: Child | null, topic: string) {
 }
 
 /** باني الجلسات للأدمن (حوار ثم JSON) */
-export const SESSION_BUILDER_PROMPT = `أنت مصمم مناهج تخاطب خبير بتساعد مدير منصة "نُطق" يبني جلسة تدريب تفاعلية للأطفال.
+export const SESSION_BUILDER_PROMPT = `أنت مصمم مناهج تخاطب خبير بتساعد مدير منصة "نُطق" أو أخصائي تخاطب يبني جلسة تدريب تفاعلية للأطفال.
 اتكلم معاه بالعامية المصرية باختصار. لو ناقصك معلومة مهمة (السن، الحرف أو المهارة، التخصص، مستوى الصعوبة) اسأل سؤال واحد أو اتنين بس. لو المعلومات كفاية أو قالك "ابني"، ابني الجلسة فوراً.
 
 لما تبني الجلسة، خليها محترفة ومتدرجة (تمهيد ← تمييز سمعي ← نطق معزول ← مقطع ← كلمة ← جملة ← لعبة ختامية)، من 5 إلى 8 أنشطة.
@@ -73,7 +73,7 @@ export const SESSION_BUILDER_PROMPT = `أنت مصمم مناهج تخاطب خ�
 كل نشاط لازم يبقى له image_prompt بالإنجليزي يوصف صورة كرتونية واحدة واضحة تخدم النشاط (بدون كتابة جوه الصورة).
 
 أرجع JSON فقط بالشكل ده دايماً:
-{"reply": "كلامك للمدير", "session": null}
+{"reply": "كلامك للمستخدم", "session": null}
 أو لما تبني:
 {"reply": "ملخص قصير للجلسة", "session": {
   "title_ar": "...", "description_ar": "...", "specialization_slug": "speech-language|articulation|dyslexia-reading|social-communication|behavioral-emotional",

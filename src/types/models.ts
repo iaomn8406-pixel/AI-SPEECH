@@ -225,7 +225,14 @@ export interface Session {
   activities: SessionActivity[];
   is_published: boolean;
   is_generated?: boolean;
+  /** للجلسات المعمولة بالـ AI: مين يشوفها (من جدول custom_sessions) */
+  audience?: SessionAudience[];
+  owner_id?: string;
+  is_shared?: boolean;
 }
+
+/** الأدمن: students/specialists — الأخصائي: my_students/followers/subscribers */
+export type SessionAudience = 'students' | 'specialists' | 'my_students' | 'followers' | 'subscribers';
 
 export interface SessionResult {
   id: string;

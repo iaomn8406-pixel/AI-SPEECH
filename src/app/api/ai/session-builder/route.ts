@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUser, logUsage } from '@/lib/api/guard';
+import { requireUser, logUsage, featureAllowed, dailyCap } from '@/lib/api/guard';
 import { aiChat, getAIConfig } from '@/lib/ai/server-config';
 import { SESSION_BUILDER_PROMPT } from '@/lib/ai/prompts';
 import { normalizeSession } from '@/lib/ai/session-normalize';
 
-/** حوار مع الـ AI لبناء جلسة كاملة */
+/** حوار مع الـ AI لبناء جلسة كاملة (الأدمن والأخصائي) */
 export async function POST(req: NextRequest) {
-  const ctx = await requireUser(['admin']);
+  const ctx = await requireUser(['admin', 'specialist']);
   if (ctx instanceof NextResponse) return ctx;
+  if (ctx.profile.role === 'specialist') {
+    if (!(await featureAllowed(ctx, 'spec_session_builder'))) {
+      return NextResponse.json({ error: 'بناء الجلسات بالذكاء الاصطناعي مش متاح في باقتك.', code: 'feature_locked' }, { status: 402 });
+    }
+    const capped = await dailyCap(ctx, 'session_builder', 80);
+    if (capped) return capped;
+  }
   const b = await req.json().catch(() => ({}));
   const messages = (Array.isArray(b.messages) ? b.messages : [])
     .slice(-20)
@@ -16,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (messages.length === 0) return NextResponse.json({ error: 'اكتب وصف الجلسة' }, { status: 400 });
 
   const cfg = await getAIConfig();
-  if (!cfg) return NextResponse.json({ error: 'اربط مفتاح AI للكتابة أولاً من تبويب الذكاء الاصطناعي.' }, { status: 400 });
+  if (!cfg) return NextResponse.json({ error: 'مفيش مفتاح ذكاء اصطناعي متفعّل على المنصة حالياً.' }, { status: 400 });
 
   try {
     const out = await aiChat(cfg, [{ role: 'system', content: SESSION_BUILDER_PROMPT }, ...messages], { temperature: 0.6, maxTokens: 6000, json: true });

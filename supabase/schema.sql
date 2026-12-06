@@ -290,6 +290,15 @@ create table if not exists public.custom_sessions (
   data jsonb not null,
   created_at timestamptz not null default now()
 );
+-- مين يشوف الجلسة: الأدمن بيختار (students/specialists)، والأخصائي بيختار (my_students/followers/subscribers)
+alter table public.custom_sessions add column if not exists audience text[] not null default '{}';
+alter table public.custom_sessions add column if not exists category text;
+alter table public.custom_sessions add column if not exists updated_at timestamptz not null default now();
+do $$ begin
+  alter table public.custom_sessions add constraint custom_sessions_audience_check
+    check (audience <@ array['students', 'specialists', 'my_students', 'followers', 'subscribers']::text[]);
+exception when duplicate_object then null; end $$;
+create index if not exists idx_custom_sessions_owner on public.custom_sessions(created_by, created_at desc);
 
 -- =========================================================================
 -- 3) الأخصائيين: متابعة، فيديوهات، منشورات، إشعارات
@@ -1606,6 +1615,34 @@ alter table public.coupon_redemptions enable row level security;
 alter table public.admin_audit enable row level security;
 alter table public.broadcasts enable row level security;
 
+-- هل المستخدم الحالي من جمهور جلسة معمولة بالـ AI؟
+create or replace function public.can_view_custom_session(p_owner uuid, p_audience text[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(cardinality(p_audience), 0) > 0 and (
+    ('students' = any(p_audience) and public.my_role() = 'parent')
+    or ('specialists' = any(p_audience) and public.my_role() = 'specialist')
+    or ('my_students' = any(p_audience) and (
+      exists (select 1 from public.children c where c.parent_id = auth.uid() and c.specialist_id = p_owner)
+      or exists (select 1 from public.bookings b where b.parent_id = auth.uid() and b.specialist_id = p_owner and b.status in ('confirmed', 'completed'))
+    ))
+    or ('followers' = any(p_audience) and exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.specialist_id = p_owner))
+    or ('subscribers' = any(p_audience) and exists (
+      select 1 from public.course_enrollments e join public.courses co on co.id = e.course_id
+      where e.user_id = auth.uid() and e.status = 'active' and co.specialist_id = p_owner
+    ))
+  );
+$$;
+
+-- الجمهور المسموح لكل دور: الأدمن (طلاب/أخصائيين)، الأخصائي (طلابه/متابعينه/المشتركين معاه)، ولي الأمر (ولا حد)
+create or replace function public.custom_session_audience_ok(p_audience text[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select case
+    when public.is_admin() then true
+    when public.my_role() = 'specialist' then p_audience <@ array['my_students', 'followers', 'subscribers']::text[]
+    else coalesce(cardinality(p_audience), 0) = 0
+  end;
+$$;
+
 -- حذف السياسات القديمة قبل إعادة إنشائها
 do $$
 declare r record;
@@ -1665,10 +1702,14 @@ create policy consult_insert on public.consultation_messages for insert with che
 create policy consult_delete on public.consultation_messages for delete using (parent_id = auth.uid());
 
 -- custom_sessions
-create policy custom_sessions_select on public.custom_sessions for select using (is_public or created_by = auth.uid() or public.is_admin());
-create policy custom_sessions_insert on public.custom_sessions for insert with check (
-  created_by = auth.uid() and (is_public = false or public.is_admin())
+create policy custom_sessions_select on public.custom_sessions for select using (
+  is_public or created_by = auth.uid() or public.is_admin() or public.can_view_custom_session(created_by, audience)
 );
+create policy custom_sessions_insert on public.custom_sessions for insert with check (
+  created_by = auth.uid() and (is_public = false or public.is_admin()) and public.custom_session_audience_ok(audience)
+);
+create policy custom_sessions_update on public.custom_sessions for update using (created_by = auth.uid() or public.is_admin())
+  with check ((created_by = auth.uid() or public.is_admin()) and (is_public = false or public.is_admin()) and public.custom_session_audience_ok(audience));
 create policy custom_sessions_delete on public.custom_sessions for delete using (created_by = auth.uid() or public.is_admin());
 
 -- follows
@@ -1956,7 +1997,8 @@ insert into public.features (key, audience, name_ar, description_ar, icon, is_ai
   ('spec_featured', 'specialist', 'الظهور المميز في الدليل', 'ظهور اسمك في أول دليل الأخصائيين بعلامة مميزة', '⭐', false, null, 7),
   ('spec_bookings', 'specialist', 'الحجز الأونلاين والجلسات المرئية', 'أولياء الأمور يحجزوا مواعيدك والجلسة بالفيديو جوه المنصة', '📅', false, null, 8),
   ('spec_courses', 'specialist', 'بيع الكورسات', 'اعمل كورسات مدفوعة من فيديوهاتك وبيعها على المنصة', '🎓', false, 'كورس', 9),
-  ('spec_chat', 'specialist', 'الشات مع أولياء الأمور', 'رسائل مباشرة مع أولياء أمور الأطفال اللي بتتابعهم', '💬', false, null, 10)
+  ('spec_chat', 'specialist', 'الشات مع أولياء الأمور', 'رسائل مباشرة مع أولياء أمور الأطفال اللي بتتابعهم', '💬', false, null, 10),
+  ('spec_session_builder', 'specialist', 'بناء جلسات بالذكاء الاصطناعي', 'شات مع مساعد AI يبني جلسة كاملة وتنشرها لطلابك أو متابعينك أو المشتركين معاك', '🪄', true, 'جلسة شهرياً', 11)
 on conflict (key) do nothing;
 
 insert into public.plans (id, audience, name_ar, description_ar, price_monthly_usd, price_yearly_usd, is_default, is_highlighted, sort_order) values
@@ -2043,7 +2085,10 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('spec-clinic', 'spec_chat', true, null),
   ('parent-free', 'specialist_chat', true, null),
   ('parent-plus', 'specialist_chat', true, null),
-  ('parent-family', 'specialist_chat', true, null)
+  ('parent-family', 'specialist_chat', true, null),
+  ('spec-free', 'spec_session_builder', true, 2),
+  ('spec-pro', 'spec_session_builder', true, 20),
+  ('spec-clinic', 'spec_session_builder', true, null)
 on conflict (plan_id, feature_key) do nothing;
 
 -- =========================================================================

@@ -8,7 +8,7 @@ import { MicListener, micErrorMessage } from '@/lib/voice/mic';
 import { createRealtimeCall, type RealtimeCall, type RealtimeState } from '@/lib/voice/realtime';
 import { downloadFile } from '@/lib/download';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
-import SaraAvatar from '@/components/avatar/SaraAvatar';
+import RealSaraAvatar from '@/components/avatar/RealSaraAvatar';
 import { createSignals, express } from '@/lib/avatar/signals';
 import { FaceTracker, captureFrame } from '@/lib/avatar/face-tracker';
 
@@ -403,8 +403,8 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
               }`}
               aria-hidden
             />
-            <div className="relative rounded-[2rem] overflow-hidden bg-gradient-to-b from-sky-100 via-indigo-50 to-pink-100 border border-white/20 shadow-2xl aspect-[20/23]">
-              <SaraAvatar signals={signals} className="absolute inset-0 w-full h-full" />
+            <div className="relative rounded-[2rem] overflow-hidden bg-gradient-to-b from-sky-100 via-indigo-50 to-pink-100 border border-white/20 shadow-2xl aspect-[4/5]">
+              <RealSaraAvatar signals={signals} className="absolute inset-0 w-full h-full" />
               <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur text-[11px] font-bold flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full ${speaking ? 'bg-pink-400 animate-pulse' : listening ? 'bg-emerald-400' : 'bg-slate-300'}`} />
                 سارة
