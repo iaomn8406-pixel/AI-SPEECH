@@ -1988,13 +1988,16 @@ insert into public.platform_settings (key, value) values
   ('videos_require_approval', 'false'),
   -- المكالمة اللحظية: auto = Gemini Live لو في مفتاح Gemini، وإلا OpenAI Realtime
   ('realtime_provider', '"auto"'),
-  ('realtime_model_gemini', '"gemini-live-2.5-flash-preview"'),
+  ('realtime_model_gemini', '"gemini-4-live"'),
   ('realtime_model_openai', '"gpt-realtime"'),
   ('realtime_voice_gemini', '"Kore"'),
   ('realtime_voice_openai', '"marin"'),
   ('realtime_max_minutes', '10'),
   ('manual_payment_enabled', 'true')
 on conflict (key) do nothing;
+-- الموديل القديم للمكالمة اتقفل من Google: لو لسه هو المتسجل نبدله بالجديد (إعداد الأدمن المختلف بيفضل زي ما هو)
+update public.platform_settings set value = '"gemini-4-live"', updated_at = now()
+  where key = 'realtime_model_gemini' and value = '"gemini-live-2.5-flash-preview"';
 
 insert into public.video_categories (id, name_ar, icon, sort_order) values
   ('cat-tongue', 'تمارين حركة اللسان وأعضاء النطق', '👅', 1),

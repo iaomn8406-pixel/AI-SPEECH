@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       image_model: s.image_model || '',
       text_provider: s.ai_provider || 'gemini',
       realtime_provider: s.realtime_provider || 'auto',
-      realtime_model_gemini: s.realtime_model_gemini || 'gemini-live-2.5-flash-preview',
+      realtime_model_gemini: s.realtime_model_gemini || 'gemini-4-live',
       realtime_model_openai: s.realtime_model_openai || 'gpt-realtime',
       realtime_voice_gemini: s.realtime_voice_gemini || 'Kore',
       realtime_voice_openai: s.realtime_voice_openai || 'marin',

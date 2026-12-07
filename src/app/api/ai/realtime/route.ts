@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     if (!key) continue;
     try {
       if (provider === 'gemini') {
-        const model = String(s.realtime_model_gemini || 'gemini-live-2.5-flash-preview');
+        const model = String(s.realtime_model_gemini || 'gemini-4-live');
         const now = Date.now();
         const res = await fetch('https://generativelanguage.googleapis.com/v1alpha/auth_tokens', {
           method: 'POST',

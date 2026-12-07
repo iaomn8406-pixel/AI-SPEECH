@@ -542,22 +542,22 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
 
       {/* Browser Autoplay Sound Unlock Notice (Solves PC silence on first load!) */}
       {!hasInteracted && (
-        <div className="max-w-4xl w-full mx-auto my-3 p-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 rounded-2xl text-white shadow-lg flex items-center justify-between gap-4 animate-bounce-once">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+        <div className="max-w-4xl w-full mx-auto my-3 p-4 sm:p-5 bg-gradient-to-l from-indigo-600 via-purple-600 to-pink-600 rounded-2xl text-white shadow-lg flex flex-col sm:flex-row sm:items-center gap-4 animate-bounce-once">
+          <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
               <Volume2 className="w-6 h-6 text-yellow-300 animate-pulse" />
             </div>
-            <div>
-              <p className="font-black text-sm">مرحباً بك يا بطل! اضغط هنا لبدء الجلسة وسماع صوت الأخصائية 🔊</p>
-              <p className="text-xs text-purple-100">لتفعيل الصوت في المتصفح والبدء في نطق الكلمات معاً.</p>
+            <div className="min-w-0 space-y-1">
+              <p className="font-black text-base sm:text-lg leading-snug text-balance">أهلاً يا بطل! 👋 جاهز نبدأ؟</p>
+              <p className="text-xs sm:text-sm text-purple-100 leading-relaxed text-pretty">اضغط الزرار عشان تسمع صوت الأخصائية وتبدأ تنطق الكلمات معاها.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={unlockAudioAndPlay}
-            className="px-5 py-2.5 bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black text-xs sm:text-sm rounded-xl shadow-md transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="w-full sm:w-auto px-6 py-3 bg-yellow-400 hover:bg-yellow-300 text-purple-950 font-black text-sm rounded-xl shadow-md transition-all active:scale-95 shrink-0 cursor-pointer flex items-center justify-center gap-2"
           >
-            بدء التفاعل وسماع الصوت 🔊
+            <Volume2 className="w-4 h-4" /> ابدأ الجلسة
           </button>
         </div>
       )}
@@ -567,7 +567,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
         <button
           type="button"
           onClick={() => setActiveTab('activities')}
-          className={`px-4 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'activities'
               ? 'bg-indigo-600 text-white shadow-xs'
               : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
@@ -575,14 +575,15 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
         >
           <span className="flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5" />
-            <span>أنشطة التخاطب والنطق</span>
+            <span className="sm:hidden">أنشطة النطق</span>
+            <span className="hidden sm:inline">أنشطة التخاطب والنطق</span>
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('reading')}
-          className={`px-4 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'reading'
               ? 'bg-indigo-600 text-white shadow-xs'
               : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
@@ -590,7 +591,8 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
         >
           <span className="flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-amber-500" />
-            <span>تدريب القراءة وإضاءة الكلمات 📖</span>
+            <span className="sm:hidden">تدريب القراءة</span>
+            <span className="hidden sm:inline">تدريب القراءة وإضاءة الكلمات</span>
           </span>
         </button>
       </div>
