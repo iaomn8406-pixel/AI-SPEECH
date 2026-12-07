@@ -121,7 +121,13 @@ export async function withKnowledge(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
   kind: KnowledgeKind
 ) {
-  const addition = clinicalKnowledge(kind, await getCustomInstructions());
+  let addition = clinicalKnowledge(kind, await getCustomInstructions());
+  // مكتبة المعرفة: بندوّر بآخر رسالة من المستخدم (السؤال الحالي)
+  if (kind !== 'none') {
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
+    const { knowledgeContext } = await import('@/lib/ai/knowledge/rag');
+    addition += await knowledgeContext(lastUser);
+  }
   if (!addition) return messages;
   const i = messages.findIndex((m) => m.role === 'system');
   if (i === -1) return [{ role: 'system' as const, content: addition.trim() }, ...messages];

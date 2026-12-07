@@ -23,7 +23,10 @@ export type RefTopic =
   | 'hearing'
   | 'bilingual'
   | 'screens'
-  | 'diagnosis';
+  | 'diagnosis'
+  | 'special'
+  | 'emotional'
+  | 'cognition';
 
 export const TOPIC_LABELS: Record<RefTopic, string> = {
   milestones: 'مراحل النمو والتطور الطبيعي',
@@ -40,6 +43,9 @@ export const TOPIC_LABELS: Record<RefTopic, string> = {
   bilingual: 'ثنائية اللغة',
   screens: 'الشاشات والنوم والنشاط',
   diagnosis: 'التصنيف والتشخيص',
+  special: 'حالات خاصة (فرط الحركة، داون، الشفة الأرنبية، اللسان المربوط، الخرس الانتقائي)',
+  emotional: 'القلق والنوم والصحة النفسية',
+  cognition: 'الإدراك واللعب والمفردات والحكي',
 };
 
 export const REFERENCES: Reference[] = [
@@ -136,5 +142,23 @@ export const REFERENCES: Reference[] = [
 
   // التشخيص
   { id: 'DSM5TR', topic: 'diagnosis', cite: 'American Psychiatric Association (2022). Diagnostic and Statistical Manual of Mental Disorders (5th ed., text rev.; DSM-5-TR).' },
+  // حالات خاصة
+  { id: 'AAP19', topic: 'special', cite: 'Wolraich, M. L., et al. (2019). Clinical practice guideline for the diagnosis, evaluation, and treatment of attention-deficit/hyperactivity disorder in children and adolescents. Pediatrics, 144(4), e20192528.' },
+  { id: 'Martin09', topic: 'special', cite: 'Martin, G. E., Klusek, J., Estigarribia, B., & Roberts, J. E. (2009). Language characteristics of individuals with Down syndrome. Topics in Language Disorders, 29(2), 112–132.' },
+  { id: 'Kummer', topic: 'special', cite: 'Kummer, A. W. (2020). Cleft Palate and Craniofacial Conditions: A Comprehensive Guide to Clinical Management (4th ed.). Jones & Bartlett Learning.' },
+  { id: 'Messner20', topic: 'special', cite: 'Messner, A. H., et al. (2020). Clinical consensus statement: Ankyloglossia in children. Otolaryngology–Head and Neck Surgery, 162(5), 597–611.' },
+  { id: 'Johnson16', topic: 'special', cite: 'Johnson, M., & Wintgens, A. (2016). The Selective Mutism Resource Manual (2nd ed.). Speechmark.' },
+  // القلق والنوم
+  { id: 'James20', topic: 'emotional', cite: 'James, A. C., Reardon, T., Soler, A., James, G., & Creswell, C. (2020). Cognitive behavioural therapy for anxiety disorders in children and adolescents. Cochrane Database of Systematic Reviews.' },
+  { id: 'Kendall06', topic: 'emotional', cite: 'Kendall, P. C., & Hedtke, K. A. (2006). Cognitive-Behavioral Therapy for Anxious Children: Therapist Manual (3rd ed.). Workbook Publishing. — برنامج Coping Cat' },
+  { id: 'Paruthi16', topic: 'emotional', cite: 'Paruthi, S., et al. (2016). Recommended amount of sleep for pediatric populations: A consensus statement of the American Academy of Sleep Medicine. Journal of Clinical Sleep Medicine, 12(6), 785–786.' },
+  // الإدراك واللعب والمفردات
+  { id: 'Diamond13', topic: 'cognition', cite: 'Diamond, A. (2013). Executive functions. Annual Review of Psychology, 64, 135–168.' },
+  { id: 'Wellman01', topic: 'cognition', cite: 'Wellman, H. M., Cross, D., & Watson, J. (2001). Meta-analysis of theory-of-mind development: The truth about false belief. Child Development, 72(3), 655–684.' },
+  { id: 'Parten32', topic: 'cognition', cite: 'Parten, M. B. (1932). Social participation among pre-school children. Journal of Abnormal and Social Psychology, 27(3), 243–269.' },
+  { id: 'Beck13', topic: 'cognition', cite: 'Beck, I. L., McKeown, M. G., & Kucan, L. (2013). Bringing Words to Life: Robust Vocabulary Instruction (2nd ed.). Guilford Press.' },
+  { id: 'Stein79', topic: 'cognition', cite: 'Stein, N. L., & Glenn, C. G. (1979). An analysis of story comprehension in elementary school children. In R. O. Freedle (Ed.), New Directions in Discourse Processing (pp. 53–120). Ablex.' },
+  { id: 'Lyon03', topic: 'literacy', cite: 'Lyon, G. R., Shaywitz, S. E., & Shaywitz, B. A. (2003). A definition of dyslexia. Annals of Dyslexia, 53, 1–14.' },
+
   { id: 'ICFCY', topic: 'diagnosis', cite: 'World Health Organization (2007). International Classification of Functioning, Disability and Health: Children & Youth Version (ICF-CY).' },
 ];

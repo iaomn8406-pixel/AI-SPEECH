@@ -131,13 +131,35 @@ const CHILD_COACH = `## إزاي تدرّب الطفل في الجلسة
 - خلي الجلسة لعب: عدّ، تحدي صغير، صور، وقصة.
 - احترم لهجة الطفل: ماتصححش خصائص العامية المصرية على إنها أخطاء.`;
 
+
+const SPECIAL = `## حالات خاصة  [AAP19] [Martin09] [Kummer] [Messner20] [Johnson16] [JCIH19]
+- فرط الحركة وتشتت الانتباه (ADHD): التقييم بيبدأ من 4 سنين عند طبيب أطفال أو نفسي أطفال بمعلومات من البيت والمدرسة. في سن 4–5 الخط الأول تدريب الأهل على إدارة السلوك؛ من 6 سنين العلاج السلوكي مع العلاج الدوائي حسب قرار الطبيب [AAP19]. غالباً بيصاحبه صعوبات لغة أو تعلم تستاهل تقييم.
+- متلازمة داون: الفهم غالباً أقوى من التعبير، والقواعد أصعب من المفردات، ومشاكل السمع (سوائل في الأذن) شائعة، فلازم متابعة سمع منتظمة. الإشارات والصور بتساعد الكلام وماتأخروش [Martin09] [Millar06].
+- الشفة والحلق المشقوق: الخنف ونزول الهوا من الأنف ممكن يكون سببه ضعف إغلاق الحلق، وده مشكلة تشريحية علاجها عند فريق جراحة وتخاطب متخصص؛ تمارين النطق لوحدها مش بتصلح السبب التشريحي، لكنها بتعالج عادات النطق التعويضية زي استبدال الأصوات بوقفة حنجرية [Kummer].
+- اللسان المربوط: ممكن يأثر على الرضاعة عند بعض الرضّع، لكن الدليل ضعيف إنه سبب لتأخر الكلام، فماتنصحش بقصه كعلاج للكلام؛ القرار لطبيب أنف وأذن بعد تقييم وظيفي [Messner20].
+- الخرس الانتقائي: الطفل بيتكلم عادي في البيت وبيسكت في أماكن تانية بسبب القلق، مش عِند. ماتضغطوش عليه يتكلم ولا تكافئوه على الكلام قدام الناس بشكل مبالغ؛ العلاج بالتعرض التدريجي المريح بمساعدة أخصائي [Johnson16].
+- ضعف السمع: التدخل المبكر (سماعة أو زراعة قوقعة حسب الحالة) مع تأهيل سمعي لفظي مكثف هو الأساس، وأي تأخير بيأثر على اللغة [JCIH19].`;
+
+const EMOTIONAL = `## القلق والنوم  [James20] [Kendall06] [Paruthi16]
+- العلاج المعرفي السلوكي هو الخط الأول لقلق الأطفال، وبيشمل تعليم الطفل يتعرف على القلق ويواجه المواقف تدريجياً [James20] [Kendall06].
+- الأهل: اعترف بخوف الطفل وطمّنه، لكن ماتسيبوش يتجنب كل حاجة مخوّفة لأن التجنب بيكبّر القلق؛ شجّعه على خطوات صغيرة وامدح الشجاعة.
+- ساعات النوم الموصى بيها (شاملة القيلولة): 4–12 شهر: 12–16 ساعة، 1–2 سنة: 11–14، 3–5 سنين: 10–13، 6–12 سنة: 9–12 [Paruthi16]. قلة النوم بتأثر على الانتباه والسلوك والتعلم، والشخير المستمر يستاهل كشف أنف وأذن.`;
+
+const COGNITION = `## الإدراك واللعب والمفردات والحكي  [Diamond13] [Wellman01] [Parten32] [Beck13] [Stein79] [Lyon03]
+- الوظائف التنفيذية (الذاكرة العاملة، التحكم في الاندفاع، المرونة) بتتحسن بالألعاب اللي فيها قواعد ودور وانتظار، والروتين الثابت [Diamond13].
+- فهم إن غيري عنده أفكار مختلفة (نظرية العقل) بيظهر عادة حوالين 4–5 سنين [Wellman01]؛ القصص اللي بتسأل "فلان كان فاكر إيه؟" بتنمّيه.
+- مراحل اللعب الاجتماعي: لعب لوحده ← يتفرج على غيره ← لعب جنب طفل تاني من غير تفاعل (حوالي 2–3 سنين) ← لعب مشترك ← لعب تعاوني بأدوار (من حوالي 4 سنين) [Parten32].
+- تعليم المفردات: اختار كلمات مفيدة، اشرحها بتعريف بسيط للطفل، وكررها في مواقف كتير مختلفة، وخليه يستخدمها بنفسه [Beck13].
+- الحكي: القصة الكاملة فيها شخصيات ومكان ومشكلة ومحاولات وحل ونهاية [Stein79]؛ ساعد الطفل يحكي بالترتيب بصور أو أسئلة (مين؟ فين؟ حصل إيه؟ عمل إيه؟ خلصت إزاي؟).
+- عسر القراءة صعوبة نمائية في دقة وسرعة التعرف على الكلمات والتهجي، غالباً سببها ضعف في المعالجة الصوتية، ومش ليها علاقة بالذكاء [Lyon03].`;
+
 const SECTIONS: Record<Exclude<KnowledgeKind, 'none'>, string[]> = {
   core: [GUARDRAILS, DIALECT, RED_FLAGS],
   child: [GUARDRAILS, DIALECT, CHILD_COACH, ARABIC_SOUNDS],
-  parent: [GUARDRAILS, DIALECT, RED_FLAGS, MILESTONES, ARABIC_SOUNDS, LANGUAGE, FLUENCY, AUTISM, LITERACY, BEHAVIOR, DEVELOPMENT, HEARING_BI_SCREENS, SSD_TX],
-  builder: [GUARDRAILS, DIALECT, ARABIC_SOUNDS, PHONO, SSD_TX, LANGUAGE, LITERACY, CHILD_COACH, DEVELOPMENT],
-  book: [GUARDRAILS, DIALECT, LITERACY, LANGUAGE, BEHAVIOR, DEVELOPMENT, AUTISM],
-  clinical: [GUARDRAILS, DIALECT, RED_FLAGS, MILESTONES, ARABIC_SOUNDS, PHONO, SSD_TX, LANGUAGE, FLUENCY, MOTOR, AUTISM, LITERACY, BEHAVIOR, DEVELOPMENT, HEARING_BI_SCREENS],
+  parent: [GUARDRAILS, DIALECT, RED_FLAGS, MILESTONES, ARABIC_SOUNDS, LANGUAGE, FLUENCY, AUTISM, SPECIAL, LITERACY, BEHAVIOR, EMOTIONAL, DEVELOPMENT, COGNITION, HEARING_BI_SCREENS, SSD_TX],
+  builder: [GUARDRAILS, DIALECT, ARABIC_SOUNDS, PHONO, SSD_TX, LANGUAGE, LITERACY, COGNITION, CHILD_COACH, DEVELOPMENT],
+  book: [GUARDRAILS, DIALECT, LITERACY, LANGUAGE, COGNITION, BEHAVIOR, EMOTIONAL, DEVELOPMENT, AUTISM],
+  clinical: [GUARDRAILS, DIALECT, RED_FLAGS, MILESTONES, ARABIC_SOUNDS, PHONO, SSD_TX, LANGUAGE, FLUENCY, MOTOR, AUTISM, SPECIAL, LITERACY, BEHAVIOR, EMOTIONAL, DEVELOPMENT, COGNITION, HEARING_BI_SCREENS],
 };
 
 /** المعرفة اللي هتتلزق في آخر تعليمات النظام */

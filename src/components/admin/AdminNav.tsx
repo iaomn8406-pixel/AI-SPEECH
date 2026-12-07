@@ -3,13 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator } from 'lucide-react';
+import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator, Brain } from 'lucide-react';
 
 const LINKS = [
   { href: '/admin', label: 'نظرة عامة والمستخدمين', icon: LayoutDashboard },
   { href: '/admin/growth', label: 'النمو والتحليلات', icon: TrendingUp },
   { href: '/admin/plans', label: 'الباقات والأسعار والمميزات', icon: Crown },
   { href: '/admin/ai-settings', label: 'الذكاء الاصطناعي', icon: Cpu },
+  { href: '/admin/knowledge', label: 'مكتبة المعرفة', icon: Brain },
   { href: '/admin/curriculum', label: 'المنهج والجلسات', icon: BookOpen },
   { href: '/books', label: 'الكتب', icon: Library },
   { href: '/admin/site', label: 'صفحات الموقع', icon: LayoutTemplate },

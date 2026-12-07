@@ -300,6 +300,65 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 create index if not exists idx_custom_sessions_owner on public.custom_sessions(created_by, created_at desc);
 
+-- مكتبة المعرفة: كتب وملفات ونصوص الأدمن اللي الذكاء الاصطناعي بيدوّر فيها مع كل سؤال (RAG)
+do $$ begin
+  create extension if not exists vector with schema extensions;
+exception when others then raise notice 'pgvector غير متاح: %', sqlerrm;
+end $$;
+
+create table if not exists public.knowledge_docs (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  title text not null check (length(title) between 1 and 300),
+  source_type text not null default 'text' check (source_type in ('file', 'text')),
+  file_path text,
+  mime text,
+  status text not null default 'pending' check (status in ('pending', 'processing', 'ready', 'error')),
+  error text,
+  raw_text text,
+  char_count int not null default 0,
+  chunk_count int not null default 0,
+  processed_chunks int not null default 0,
+  embed_model text,
+  is_active boolean not null default true,
+  -- auto = استخراج النص العادي، ai = قراءة الملف بالذكاء الاصطناعي (أدق للعربي والممسوح ضوئياً)
+  extract_mode text not null default 'auto' check (extract_mode in ('auto', 'ai')),
+  page_count int not null default 0,
+  next_page int not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.knowledge_chunks (
+  id bigserial primary key,
+  doc_id uuid not null references public.knowledge_docs(id) on delete cascade,
+  idx int not null,
+  content text not null,
+  embedding extensions.vector(768),
+  embed_model text not null,
+  unique (doc_id, idx)
+);
+create index if not exists idx_knowledge_chunks_doc on public.knowledge_chunks(doc_id);
+do $$ begin
+  execute 'create index if not exists idx_knowledge_chunks_vec on public.knowledge_chunks using hnsw (embedding extensions.vector_cosine_ops)';
+exception when others then raise notice 'فهرس المتجهات اتأجل: %', sqlerrm;
+end $$;
+
+-- أقرب المقاطع لسؤال معيّن (السيرفر بس بيناديها بالـ service role)
+create or replace function public.match_knowledge(p_query extensions.vector(768), p_model text, p_count int default 6)
+returns table (doc_id uuid, title text, content text, similarity float)
+language plpgsql stable security definer set search_path = public, extensions as $$
+begin
+  return query
+    select c.doc_id, d.title, c.content, (1 - (c.embedding <=> p_query))::float as similarity
+    from public.knowledge_chunks c
+    join public.knowledge_docs d on d.id = c.doc_id
+    where d.is_active and d.status = 'ready' and c.embed_model = p_model and c.embedding is not null
+    order by c.embedding <=> p_query
+    limit greatest(1, least(p_count, 20));
+end $$;
+revoke all on function public.match_knowledge(extensions.vector, text, int) from public, anon, authenticated;
+
 -- الكتب المصورة (الأدمن من غير حدود، والأخصائي وولي الأمر بحدود الباقة)
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
@@ -1608,6 +1667,8 @@ alter table public.child_goals enable row level security;
 alter table public.consultation_messages enable row level security;
 alter table public.custom_sessions enable row level security;
 alter table public.books enable row level security;
+alter table public.knowledge_docs enable row level security;
+alter table public.knowledge_chunks enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -1746,6 +1807,10 @@ create policy books_insert on public.books for insert with check (
 create policy books_update on public.books for update using (created_by = auth.uid() or public.is_admin())
   with check ((created_by = auth.uid() or public.is_admin()) and public.custom_session_audience_ok(audience));
 create policy books_delete on public.books for delete using (created_by = auth.uid() or public.is_admin());
+
+-- مكتبة المعرفة: الأدمن بس
+create policy knowledge_docs_admin on public.knowledge_docs for all using (public.is_admin()) with check (public.is_admin());
+create policy knowledge_chunks_admin on public.knowledge_chunks for all using (public.is_admin()) with check (public.is_admin());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -1963,6 +2028,20 @@ drop policy if exists "videos_upload_own" on storage.objects;
 drop policy if exists "videos_delete_own" on storage.objects;
 drop policy if exists "media_read" on storage.objects;
 create policy "media_read" on storage.objects for select using (bucket_id = 'media');
+
+-- ملفات مكتبة المعرفة (خاصة: الأدمن بس يرفع ويقرا ويمسح)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('knowledge', 'knowledge', false, 52428800, array[
+  'application/pdf', 'text/plain', 'text/markdown',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "knowledge_admin_read" on storage.objects;
+drop policy if exists "knowledge_admin_write" on storage.objects;
+drop policy if exists "knowledge_admin_delete" on storage.objects;
+create policy "knowledge_admin_read" on storage.objects for select using (bucket_id = 'knowledge' and public.is_admin());
+create policy "knowledge_admin_write" on storage.objects for insert with check (bucket_id = 'knowledge' and public.is_admin());
+create policy "knowledge_admin_delete" on storage.objects for delete using (bucket_id = 'knowledge' and public.is_admin());
 
 -- =========================================================================
 -- 9) البيانات الأساسية (Seed) — بتتضاف مرة واحدة ومش بتمسح تعديلاتك

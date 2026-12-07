@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { BookMarked, Save, Loader2, CheckCircle2, ChevronDown } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { REFERENCES, TOPIC_LABELS, type RefTopic } from '@/lib/ai/knowledge/references';
@@ -45,6 +46,13 @@ export default function AIKnowledgePanel() {
         </h2>
         <p className="text-sm text-gray-600 leading-relaxed">
           كل ردود الذكاء الاصطناعي في المنصة (المستشار، سارة، بناء الجلسات والكتب، التقييم، تقارير الأخصائي) بتشتغل بمعرفة سريرية مبنية على {REFERENCES.length} مرجع علمي محكّم، مع قواعد تمنعه يخترع معلومات أو يشخّص. ده بيشتغل مع أي مزود تضيفه.
+        </p>
+        <p className="text-sm text-gray-600">
+          وعشان يتعلم أكتر من كتبك وملفاتك، ارفعها في{' '}
+          <Link href="/admin/knowledge" className="font-bold text-indigo-600 underline underline-offset-2">
+            مكتبة المعرفة
+          </Link>
+          .
         </p>
       </div>
 
