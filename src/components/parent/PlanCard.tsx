@@ -12,18 +12,20 @@ export default function PlanCard({ child }: { child: Child }) {
 
   if (!plan) {
     return (
-      <div className="bg-gradient-to-l from-indigo-50 to-sky-50 border border-indigo-100 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="w-11 h-11 rounded-2xl bg-white text-indigo-600 flex items-center justify-center shadow-sm">
+      <div className="relative overflow-hidden bg-gradient-to-l from-indigo-700 via-purple-700 to-pink-600 text-white rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
             <ClipboardList className="w-6 h-6" />
           </span>
-          <div>
-            <p className="font-black text-gray-900">اعمل التقييم المبدئي لـ {child.name}</p>
-            <p className="text-xs text-gray-600">دقيقتين أسئلة + عينة صوتية → خطة 4 أسابيع على مقاسه</p>
+          <div className="min-w-0 space-y-1">
+            <p className="font-black text-lg sm:text-xl">خطوة أولى مهمة: حدد مستوى {child.name}</p>
+            <p className="text-sm text-white/85 leading-relaxed">
+              أسئلة بسيطة ليك + ألعاب قصيرة لـ {child.name} (5 دقايق). بعدها المنصة والمساعد الذكي هيعرفوا حالته ويوجهوك للجلسات والفيديوهات اللي تناسبه.
+            </p>
           </div>
         </div>
-        <Link href={`/parent/assessment?child=${child.id}`} className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-black text-center">
-          ابدأ التقييم
+        <Link href={`/parent/assessment?child=${child.id}`} className="px-6 py-3 rounded-xl bg-[#ffffff] text-[#0C6B62] text-sm font-black text-center shrink-0 shadow">
+          ابدأ تحديد المستوى
         </Link>
       </div>
     );

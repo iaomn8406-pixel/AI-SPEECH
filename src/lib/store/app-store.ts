@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   referral_reward_percent: 50,
   videos_require_approval: false,
   page_visibility: {},
+  manual_pay_numbers: [],
+  admin_whatsapp: '',
 };
 
 type StoreEvent =

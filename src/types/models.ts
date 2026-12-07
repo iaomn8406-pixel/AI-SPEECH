@@ -454,6 +454,15 @@ export interface PlatformSettings {
   videos_require_approval?: boolean;
   /** إظهار/إخفاء صفحات الموقع (books, videos, …) */
   page_visibility?: Record<string, boolean>;
+  /** أرقام التحويل اليدوي ونوع كل رقم */
+  manual_pay_numbers?: ManualPayNumber[];
+  /** رقم واتساب الإدارة لاستلام إيصالات التحويل */
+  admin_whatsapp?: string;
+}
+
+export interface ManualPayNumber {
+  number: string;
+  methods: string[];
 }
 
 // ======================= المرحلة 2 =======================
@@ -476,6 +485,10 @@ export interface ChildPlan {
     parent_tips: string[];
     levels: Record<string, number>;
     weeks: PlanWeek[];
+    /** أقسام الفيديوهات اللي تناسب الطفل (من تحديد المستوى) */
+    focus_categories?: string[];
+    specializations?: SpecializationSlug[];
+    mode?: 'ai' | 'basic';
   };
   progress: Record<string, boolean>;
   is_active: boolean;

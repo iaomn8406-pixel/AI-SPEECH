@@ -1162,6 +1162,19 @@ create table if not exists public.coupons (
 );
 create unique index if not exists coupons_code_upper on public.coupons(upper(code));
 
+-- كريديت إضافي يمنحه الأدمن لمستخدم معيّن على ميزة معيّنة (بيتضاف على حد الباقة لحد تاريخ الانتهاء)
+create table if not exists public.user_bonuses (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  feature_key text not null references public.features(key) on delete cascade,
+  extra int not null check (extra between 1 and 100000),
+  expires_at timestamptz,
+  note text check (length(note) <= 300),
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_user_bonuses_user on public.user_bonuses(user_id, feature_key);
+
 create table if not exists public.coupon_redemptions (
   id uuid primary key default gen_random_uuid(),
   coupon_id uuid not null references public.coupons(id) on delete cascade,
@@ -1567,16 +1580,29 @@ create or replace function public.my_entitlements()
 returns table (feature_key text, allowed boolean, limit_value int, plan_id text)
 language sql stable security definer set search_path = public as $$
   with me as (select id, role from public.profiles where id = auth.uid()),
-       pl as (select public.my_plan_id(auth.uid()) as plan_id)
+       pl as (select public.my_plan_id(auth.uid()) as plan_id),
+       bonus as (
+         select b.feature_key, sum(b.extra)::int as extra
+           from public.user_bonuses b
+          where b.user_id = auth.uid() and (b.expires_at is null or b.expires_at > now())
+          group by b.feature_key
+       )
   select f.key,
          case
            when (select role from me) = 'admin' then f.is_enabled
-           else f.is_enabled and coalesce(pf.included, false)
+           -- الكريديت الإضافي بيفتح الميزة حتى لو مش في الباقة
+           else f.is_enabled and (coalesce(pf.included, false) or coalesce(bn.extra, 0) > 0)
          end,
-         case when (select role from me) = 'admin' then null else pf.limit_value end,
+         case
+           when (select role from me) = 'admin' then null
+           when coalesce(pf.included, false) and pf.limit_value is null then null
+           when coalesce(pf.included, false) then pf.limit_value + coalesce(bn.extra, 0)
+           else nullif(coalesce(bn.extra, 0), 0)
+         end,
          (select plan_id from pl)
     from public.features f
     left join public.plan_features pf on pf.feature_key = f.key and pf.plan_id = (select plan_id from pl)
+    left join bonus bn on bn.feature_key = f.key
    where (select role from me) = 'admin' or f.audience = (select role from me);
 $$;
 
@@ -1584,7 +1610,10 @@ $$;
 create or replace function public.user_has_feature(p_user uuid, p_key text)
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((
-    select f.is_enabled and coalesce(pf.included, false)
+    select f.is_enabled and (
+      coalesce(pf.included, false)
+      or exists (select 1 from public.user_bonuses b where b.user_id = p_user and b.feature_key = p_key and (b.expires_at is null or b.expires_at > now()))
+    )
       from public.features f
       left join public.plan_features pf on pf.feature_key = f.key and pf.plan_id = public.my_plan_id(p_user)
      where f.key = p_key
@@ -1669,6 +1698,7 @@ alter table public.custom_sessions enable row level security;
 alter table public.books enable row level security;
 alter table public.knowledge_docs enable row level security;
 alter table public.knowledge_chunks enable row level security;
+alter table public.user_bonuses enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -1811,6 +1841,10 @@ create policy books_delete on public.books for delete using (created_by = auth.u
 -- مكتبة المعرفة: الأدمن بس
 create policy knowledge_docs_admin on public.knowledge_docs for all using (public.is_admin()) with check (public.is_admin());
 create policy knowledge_chunks_admin on public.knowledge_chunks for all using (public.is_admin()) with check (public.is_admin());
+
+-- الكريديت الإضافي: صاحبه بيشوفه بس، والأدمن هو اللي بيضيف ويمسح
+create policy user_bonuses_select on public.user_bonuses for select using (user_id = auth.uid() or public.is_admin());
+create policy user_bonuses_admin on public.user_bonuses for all using (public.is_admin()) with check (public.is_admin());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -2215,6 +2249,27 @@ insert into public.plan_features (plan_id, feature_key, included, limit_value) v
   ('spec-pro', 'spec_books', true, 10),
   ('spec-clinic', 'spec_books', true, null)
 on conflict (plan_id, feature_key) do nothing;
+
+-- تقليل مميزات الباقات المجانية (بيتنفذ مرة واحدة بس، عشان أي تعديل يعمله الأدمن بعد كده من صفحة الباقات يفضل زي ما هو)
+do $$
+begin
+  if not exists (select 1 from public.platform_settings where key = 'migr_free_limits_v2') then
+    update public.plan_features set limit_value = 2 where plan_id = 'parent-free' and feature_key = 'interactive_sessions';
+    update public.plan_features set limit_value = 2 where plan_id = 'parent-free' and feature_key = 'ai_consultation';
+    update public.plan_features set included = false, limit_value = null where plan_id = 'parent-free' and feature_key = 'specialist_chat';
+    update public.plan_features set limit_value = 3 where plan_id = 'spec-free' and feature_key = 'spec_children';
+    update public.plan_features set limit_value = 1 where plan_id = 'spec-free' and feature_key = 'spec_video_upload';
+    update public.plan_features set limit_value = 1 where plan_id = 'spec-free' and feature_key = 'spec_session_builder';
+    update public.plan_features set included = false, limit_value = null where plan_id = 'spec-free' and feature_key = 'spec_books';
+    insert into public.platform_settings (key, value) values ('migr_free_limits_v2', 'true');
+  end if;
+end $$;
+
+-- الدفع اليدوي: أرقام التحويل وواتساب استلام الإيصالات (الأدمن بيعدّلهم من صفحة الباقات)
+insert into public.platform_settings (key, value) values
+  ('manual_pay_numbers', '[]'),
+  ('admin_whatsapp', '""')
+on conflict (key) do nothing;
 
 -- =========================================================================
 -- 10) تعيين حساب الأدمن

@@ -13,6 +13,7 @@ import NoChildState from '@/components/parent/NoChildState';
 import GenerateSessionCard from '@/components/parent/GenerateSessionCard';
 import StreakBadgesCard from '@/components/parent/StreakBadgesCard';
 import PlanCard from '@/components/parent/PlanCard';
+import RecommendedVideos from '@/components/parent/RecommendedVideos';
 import HomeworkCard from '@/components/parent/HomeworkCard';
 import { Child, SessionResult, ChildGoal, Session } from '@/types/models';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
@@ -38,6 +39,21 @@ export default function ParentDashboardPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
 
   const { ready, version } = useStoreVersion();
+
+  // أول مرة ولي الأمر يفتح لوحته وطفله لسه متحددلوش مستوى: نوديه لتحديد المستوى (مرة واحدة بس)
+  useEffect(() => {
+    if (!ready) return;
+    const c = DemoStore.getActiveChild();
+    if (!c || DemoStore.getPlan(c.id)) return;
+    const key = `nutq-placement-prompted-${c.id}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch {
+      return;
+    }
+    window.location.href = `/parent/assessment?child=${c.id}`;
+  }, [ready]);
 
   useEffect(() => {
     const child = DemoStore.getActiveChild();
@@ -147,6 +163,8 @@ export default function ParentDashboardPage() {
           </div>
 
           <PlanCard child={activeChild} />
+
+          <RecommendedVideos child={activeChild} />
 
           <HomeworkCard child={activeChild} />
 

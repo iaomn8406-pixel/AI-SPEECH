@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 ]}
 - من 4 إلى 6 أنشطة متدرجة الصعوبة، لغة عربية بسيطة ودافئة باللهجة المصرية الخفيفة.
 - options مطلوبة فقط لنوع choose_correct (2 إلى 3 اختيارات واحد منها صحيح).`;
-      const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.8, maxTokens: 2500, json: true, knowledge: 'builder' });
+      const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.8, maxTokens: 2500, json: true, knowledge: 'builder', ctx });
       tokens = out.tokens;
       const raw = out.content.replace(/^```(json)?/m, '').replace(/```\s*$/m, '');
       const parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));

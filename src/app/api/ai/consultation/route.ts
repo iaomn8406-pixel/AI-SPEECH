@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         (voiceMode ? '\n\nالرد ده هيتقال بالصوت في محادثة مباشرة: خليه قصير (3-4 جمل) وطبيعي كأنك بتتكلم.' : '');
       const out = await aiChat(cfg, [{ role: 'system', content: system }, ...conversation, { role: 'user', content: message }], {
         temperature: 0.7,
-        maxTokens: 1200, knowledge: 'parent' });
+        maxTokens: 1200, knowledge: 'parent', ctx });
       if (out.content.trim()) {
         const text = stripMarkdown(out.content);
         const match = sessions.find((s) => text.includes(s.title_ar));

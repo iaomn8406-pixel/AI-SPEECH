@@ -3,6 +3,7 @@ import { featureAllowed, logUsage, requireUser } from '@/lib/api/guard';
 import { getCustomInstructions, getPlatformSettings, getProviderKey } from '@/lib/ai/server-config';
 import { clinicalKnowledge } from '@/lib/ai/knowledge';
 import { knowledgeContext } from '@/lib/ai/knowledge/rag';
+import { childFocusBlock, userContextBlock } from '@/lib/ai/user-context';
 import { childRealtimePrompt, parentConsultantPrompt } from '@/lib/ai/prompts';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import type { Child, ChildGoal, SessionResult } from '@/types/models';
@@ -103,6 +104,9 @@ export async function POST(req: NextRequest) {
   }
   // نفس المرجعية العلمية اللي في الشات + تعليمات الأدمن
   instructions += clinicalKnowledge(mode === 'parent' ? 'parent' : 'child', await getCustomInstructions());
+  // مين اللي في المكالمة: ولي الأمر (بياناته وأطفاله) — أما في مكالمة الطفل فاللي بيتكلم هو الطفل نفسه
+  if (mode === 'parent') instructions += await userContextBlock(ctx);
+  else if (child) instructions += await childFocusBlock(ctx, child);
   // مقتطفات من مكتبة المعرفة عن موضوع المكالمة ومشكلة الطفل
   instructions += await knowledgeContext(`${topic} ${child?.primary_issue || ''} ${mode === 'parent' ? 'نصائح لولي الأمر' : 'تدريب الطفل'}`, 4000);
   const tools = avatar ? [...TOOLS, EXPRESS_TOOL] : TOOLS;

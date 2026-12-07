@@ -29,7 +29,20 @@ const QUESTIONS: Q[] = [
   { id: 'notes', q: 'أي حاجة تانية تحب تقولها عن طفلك؟', type: 'text' },
 ];
 
-const VOICE_WORDS = ['أرنب', 'سمكة', 'شمس'];
+// كلمات النطق: كل كلمة بتختبر حرف مختلف (الصغيرين بياخدوا أول 3 بس)
+const VOICE_WORDS = ['أرنب', 'سمكة', 'شمس', 'كلب', 'جمل', 'رمّانة'];
+
+/** مهام الطفل نفسه: يسمع ويختار الصورة الصح (فهم، وظيفة الحاجة، النفي، أول صوت في الكلمة) */
+type Task = { id: string; skill: 'comprehension' | 'function' | 'negation' | 'phonology'; minAge: number; prompt: string; options: string[]; answer: string };
+const TASKS: Task[] = [
+  { id: 'cat', skill: 'comprehension', minAge: 1, prompt: 'فين القطة؟', options: ['🐶', '🐱', '🚗', '🍎'], answer: '🐱' },
+  { id: 'ball', skill: 'comprehension', minAge: 1, prompt: 'فين الكورة؟', options: ['🍌', '🐟', '👟', '⚽'], answer: '⚽' },
+  { id: 'drink', skill: 'function', minAge: 2, prompt: 'إيه اللي بنشرب فيه؟', options: ['🥛', '✏️', '🧸', '🚲'], answer: '🥛' },
+  { id: 'fly', skill: 'function', minAge: 3, prompt: 'إيه اللي بيطير في السما؟', options: ['🐢', '🚌', '✈️', '🐟'], answer: '✈️' },
+  { id: 'not-animal', skill: 'negation', minAge: 4, prompt: 'إيه اللي مش حيوان؟', options: ['🐶', '🐰', '🐱', '🍌'], answer: '🍌' },
+  { id: 'sound-s', skill: 'phonology', minAge: 5, prompt: 'إيه اللي اسمه بيبدأ بصوت «سَ»؟', options: ['🍎', '🐟', '🚗', '⚽'], answer: '🐟' },
+  { id: 'sound-sh', skill: 'phonology', minAge: 5, prompt: 'إيه اللي اسمه بيبدأ بصوت «شَ»؟', options: ['🌞', '🐱', '🍌', '✈️'], answer: '🌞' },
+];
 
 export default function AssessmentPage() {
   useStoreVersion();
@@ -37,6 +50,9 @@ export default function AssessmentPage() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [voice, setVoice] = useState<Array<{ word: string; heard: string; correct: boolean; score: number }>>([]);
+  const [taskIdx, setTaskIdx] = useState(0);
+  const [taskResults, setTaskResults] = useState<Array<{ id: string; skill: Task['skill']; correct: boolean }>>([]);
+  const [picked, setPicked] = useState<string | null>(null);
   const [recording, setRecording] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -50,8 +66,19 @@ export default function AssessmentPage() {
   const child = AppStore.getChildren().find((c) => c.id === childId) || AppStore.getActiveChild();
   const age = child ? Math.floor((Date.now() - new Date(child.date_of_birth).getTime()) / (365.25 * 86400000)) : 5;
   const questions = useMemo(() => QUESTIONS.filter((q) => !q.minAge || age >= q.minAge), [age]);
-  const total = questions.length + 1; // + الخطوة الصوتية
+  const tasks = useMemo(() => TASKS.filter((t) => age >= t.minAge), [age]);
+  const words = age <= 3 ? VOICE_WORDS.slice(0, 3) : VOICE_WORDS;
+  const total = questions.length + 2; // + مهام الطفل + الخطوة الصوتية
   const audioOk = AppStore.getAIStatus().audio && typeof window !== 'undefined' && MicListener.isSupported();
+
+  // أول ما نوصل لمهام الطفل: السؤال الأول بيتقال بصوت
+  const onTasksStep = step === questions.length;
+  useEffect(() => {
+    if (!onTasksStep || taskIdx !== 0 || !tasks[0]) return;
+    unlockAudio();
+    const t = setTimeout(() => speak(tasks[0].prompt), 350);
+    return () => clearTimeout(t);
+  }, [onTasksStep, taskIdx, tasks]);
 
   if (!child) {
     return (
@@ -64,6 +91,22 @@ export default function AssessmentPage() {
   }
 
   const q = questions[step];
+  const isTasks = step === questions.length;
+  const task = tasks[taskIdx];
+  const chooseTask = (opt: string) => {
+    if (!task || picked) return;
+    setPicked(opt);
+    const correct = opt === task.answer;
+    if (correct) speak('برافو!');
+    setTaskResults((r) => [...r.filter((x) => x.id !== task.id), { id: task.id, skill: task.skill, correct }]);
+    setTimeout(() => {
+      setPicked(null);
+      if (taskIdx + 1 < tasks.length) {
+        setTaskIdx((i) => i + 1);
+        setTimeout(() => speak(tasks[taskIdx + 1].prompt), 250);
+      } else setStep((st) => st + 1);
+    }, 900);
+  };
   const set = (id: string, v: string | string[]) => setAnswers((a) => ({ ...a, [id]: v }));
 
   const recordWord = async (word: string) => {
@@ -93,14 +136,13 @@ export default function AssessmentPage() {
   };
 
   const submit = async () => {
-    if (!AppStore.canUse('ai_assessment')) return setLocked(true);
     setBusy(true);
     setError('');
     try {
       const res = await fetch('/api/ai/assessment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ childId: child.id, answers, voiceResults: voice }),
+        body: JSON.stringify({ childId: child.id, answers, voiceResults: voice, tasks: taskResults }),
       });
       const d = await res.json();
       if (!res.ok) {
@@ -128,7 +170,7 @@ export default function AssessmentPage() {
           </span>
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900">التقييم المبدئي لـ {child.name}</h1>
-            <p className="text-xs text-gray-500">دقيقتين، وبعدها هنعمل له خطة 4 أسابيع على مقاسه</p>
+            <p className="text-xs text-gray-500">أسئلة ليك، وبعدها ألعاب قصيرة لـ {child.name}، وفي الآخر خطة 4 أسابيع على مقاسه</p>
           </div>
         </div>
 
@@ -178,6 +220,50 @@ export default function AssessmentPage() {
                   </div>
                 )}
               </div>
+            ) : isTasks ? (
+              <div className="space-y-4 animate-fade-in">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-black text-gray-900">دور {child.name} 🎯</h2>
+                    <p className="text-sm text-gray-600">ادّي الموبايل لـ {child.name}: هيسمع السؤال ويدوس على الصورة الصح. ماتساعدوش في الإجابة.</p>
+                  </div>
+                  <span className="text-xs font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full shrink-0">
+                    {Math.min(taskIdx + 1, tasks.length)} / {tasks.length}
+                  </span>
+                </div>
+                {task && (
+                  <div key={task.id} className="space-y-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockAudio();
+                        speak(task.prompt);
+                      }}
+                      className="w-full py-4 rounded-2xl bg-indigo-50 text-indigo-800 text-xl sm:text-2xl font-black flex items-center justify-center gap-2"
+                    >
+                      <Volume2 className="w-6 h-6" /> {task.prompt}
+                    </button>
+                    <div className="grid grid-cols-2 gap-3">
+                      {task.options.map((o) => {
+                        const state = picked === o ? (o === task.answer ? 'ok' : 'no') : null;
+                        return (
+                          <button
+                            key={o}
+                            type="button"
+                            onClick={() => chooseTask(o)}
+                            aria-label={`اختيار ${o}`}
+                            className={`aspect-square sm:aspect-[4/3] rounded-3xl border-4 text-6xl sm:text-7xl flex items-center justify-center transition-all active:scale-95 ${
+                              state === 'ok' ? 'border-emerald-500 bg-emerald-50 scale-105' : state === 'no' ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-white hover:border-indigo-300'
+                            }`}
+                          >
+                            {o}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="space-y-4 animate-fade-in">
                 <h2 className="text-lg font-black text-gray-900">عينة صوتية (اختياري)</h2>
@@ -185,8 +271,8 @@ export default function AssessmentPage() {
                   خلّي {child.name} يقول الكلمات دي بصوته — هنسمع النطق ونستخدمه في التقييم.
                   {!audioOk && ' (السماع الذكي غير متاح على الجهاز ده — تقدر تتخطى الخطوة.)'}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {VOICE_WORDS.map((w) => {
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {words.map((w) => {
                     const r = voice.find((x) => x.word === w);
                     return (
                       <div key={w} className="p-4 rounded-2xl border border-gray-200 text-center space-y-2">
@@ -231,9 +317,13 @@ export default function AssessmentPage() {
               >
                 <ArrowRight className="w-4 h-4" /> السابق
               </button>
-              {q ? (
-                <button type="button" onClick={() => setStep((s) => s + 1)} className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center gap-1">
-                  التالي <ArrowLeft className="w-4 h-4" />
+              {q || isTasks ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => s + 1)}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center gap-1"
+                >
+                  {isTasks ? 'تخطي' : 'التالي'} <ArrowLeft className="w-4 h-4" />
                 </button>
               ) : (
                 <button type="button" onClick={submit} disabled={busy} className="px-6 py-3 rounded-xl bg-gradient-to-l from-indigo-600 to-pink-600 text-white text-sm font-black flex items-center gap-2 disabled:opacity-60">

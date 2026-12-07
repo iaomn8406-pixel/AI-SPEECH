@@ -35,7 +35,7 @@ ${plan ? `خطة الأسابيع: ${JSON.stringify((plan.plan as { weeks?: unkn
 أرجع JSON فقط:
 {"title":"عنوان الواجب","items":[{"type":"say|find|do","instruction":"التعليمات للطفل","target_word":"الكلمة لو say وإلا فاضي","image_prompt":"english description of one simple cartoon picture, no text"}]}`;
   try {
-    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.8, maxTokens: 1500, json: true, knowledge: 'builder' });
+    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.8, maxTokens: 1500, json: true, knowledge: 'builder', ctx });
     const hw = parseModelJson<{ title?: string; items?: Array<Record<string, unknown>> }>(out.content);
     if (!hw?.items?.length) throw new Error('bad_json');
     const items = hw.items.slice(0, 5).map((it, i) => ({

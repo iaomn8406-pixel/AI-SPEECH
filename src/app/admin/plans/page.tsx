@@ -7,6 +7,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
 import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
+import { PAY_METHODS } from '@/lib/payments/manual';
 import type { Audience, Plan, PlanFeature, PlatformFeature, PlatformSettings } from '@/types/models';
 import { Coins, Save, Plus, Power, Star, Trash2, Loader2, CheckCircle2, Sparkles, Settings2, Crown } from 'lucide-react';
 
@@ -60,6 +61,8 @@ export default function AdminPlansPage() {
       { key: 'usd_egp_rate', value: Number(settings.usd_egp_rate) || 50 },
       { key: 'default_currency', value: settings.default_currency },
       { key: 'payment_instructions', value: settings.payment_instructions },
+      { key: 'manual_pay_numbers', value: (settings.manual_pay_numbers || []).filter((n) => n.number.trim()).map((n) => ({ number: n.number.trim(), methods: n.methods })) },
+      { key: 'admin_whatsapp', value: (settings.admin_whatsapp || '').trim() },
       { key: 'yearly_discount_note', value: settings.yearly_discount_note },
       { key: 'online_payment_enabled', value: payToggles.online },
       { key: 'manual_payment_enabled', value: payToggles.manual },
@@ -211,6 +214,76 @@ export default function AdminPlansPage() {
                   className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm"
                 />
               </label>
+              {/* أرقام التحويل اليدوي + واتساب الإيصالات */}
+              <div className="space-y-3 p-4 rounded-2xl border border-gray-200">
+                <p className="text-sm font-black text-gray-900">أرقام التحويل اليدوي</p>
+                <p className="text-xs text-gray-500">اكتب كل رقم واختار هو بيستقبل إيه. الأرقام دي بتظهر للعميل وقت الاشتراك ومعاها زرار نسخ.</p>
+                {(settings.manual_pay_numbers || []).map((n, i) => (
+                  <div key={i} className="p-3 rounded-xl bg-gray-50 space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        value={n.number}
+                        onChange={(e) => {
+                          const list = [...(settings.manual_pay_numbers || [])];
+                          list[i] = { ...n, number: e.target.value };
+                          setSettings({ ...settings, manual_pay_numbers: list });
+                        }}
+                        dir="ltr"
+                        inputMode="tel"
+                        placeholder="01xxxxxxxxx أو حساب InstaPay"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-gray-200 bg-white text-sm font-mono"
+                      />
+                      <button
+                        type="button"
+                        aria-label="حذف الرقم"
+                        onClick={() => setSettings({ ...settings, manual_pay_numbers: (settings.manual_pay_numbers || []).filter((_, j) => j !== i) })}
+                        className="px-3 rounded-xl border border-rose-200 text-rose-600"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PAY_METHODS.map((m) => {
+                        const on = n.methods.includes(m);
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => {
+                              const list = [...(settings.manual_pay_numbers || [])];
+                              list[i] = { ...n, methods: on ? n.methods.filter((x) => x !== m) : [...n.methods, m] };
+                              setSettings({ ...settings, manual_pay_numbers: list });
+                            }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold border ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-700'}`}
+                          >
+                            {m}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSettings({ ...settings, manual_pay_numbers: [...(settings.manual_pay_numbers || []), { number: '', methods: ['فودافون كاش'] }] })}
+                  className="px-4 py-2 rounded-xl border border-dashed border-gray-300 text-sm font-bold text-gray-700 flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" /> إضافة رقم
+                </button>
+                <label className="block space-y-1 max-w-sm">
+                  <span className="text-xs font-bold text-gray-700">رقم واتساب لاستلام إيصالات التحويل</span>
+                  <input
+                    value={settings.admin_whatsapp || ''}
+                    onChange={(e) => setSettings({ ...settings, admin_whatsapp: e.target.value })}
+                    dir="ltr"
+                    inputMode="tel"
+                    placeholder="01xxxxxxxxx"
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-mono"
+                  />
+                  <span className="block text-[11px] text-gray-500">بعد ما العميل يطلب الاشتراك بيظهرله زرار يفتح واتساب على الرقم ده برسالة فيها اسمه وإيميله ورقم حسابه والباقة، ويبعت صورة الإيصال.</span>
+                </label>
+              </div>
               <label className="block space-y-1 max-w-xs">
                 <span className="text-xs font-bold text-gray-700">عمولة المنصة من الجلسات والكورسات (%)</span>
                 <input type="number" min={0} max={90} value={commission} onChange={(e) => setCommission(Number(e.target.value))} className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm font-bold" />

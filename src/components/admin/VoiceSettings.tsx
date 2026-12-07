@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioLines, Play, Square, Save, CheckCircle2, Loader2, Ear, ImageIcon, Link2, KeyRound, Eye, EyeOff } from 'lucide-react';
 import { resetVoiceCache, speak, stopSpeaking } from '@/lib/voice/tts';
 import ModelPicker from './ModelPicker';
+import { VOICE_MODEL_NOTES, VOICE_RECOMMENDED } from '@/lib/ai/voice-presets';
 
 type VProvider = 'browser' | 'gemini' | 'openai' | 'elevenlabs';
 
@@ -30,9 +31,9 @@ interface Config {
 
 const PROVIDERS: Array<{ id: VProvider; name: string; note: string }> = [
   { id: 'browser', name: 'صوت المتصفح', note: 'مجاني، جودته بتختلف من جهاز لجهاز' },
-  { id: 'gemini', name: 'Google Gemini TTS', note: 'أصوات طبيعية وعربي ممتاز، سعر منخفض' },
-  { id: 'openai', name: 'OpenAI TTS', note: 'أصوات واضحة وسريعة' },
-  { id: 'elevenlabs', name: 'ElevenLabs', note: 'أكثر صوت بشري واقعي، ويدعم أصوات عربية مخصصة' },
+  { id: 'gemini', name: 'Google Gemini TTS', note: 'أصوات طبيعية وعربي كويس، سعر منخفض' },
+  { id: 'openai', name: 'OpenAI TTS ⭐ موصى به', note: 'الأرخص والأوضح للأطفال، وبيلتزم باللهجة (gpt-4o-mini-tts + صوت Coral)' },
+  { id: 'elevenlabs', name: 'ElevenLabs', note: 'أكثر صوت بشري واقعي، بس الأغلى' },
 ];
 
 const SAMPLE = 'أهلاً يا بطل! أنا سارة، يلا نتعلم حرف الراء مع بعض. قول ورايا: رَ رُ رِ، شاطر جداً!';
@@ -260,9 +261,17 @@ export default function VoiceSettings() {
             <span className="text-xs font-bold text-gray-700">الموديل</span>
             <select value={effModel} onChange={(e) => setModel(e.target.value)} className={select} dir="ltr">
               {catalog?.models.map((m) => (
-                <option key={m}>{m}</option>
+                <option key={m} value={m}>
+                  {m}
+                  {VOICE_MODEL_NOTES[m] ? ` — ${VOICE_MODEL_NOTES[m]}` : ''}
+                </option>
               ))}
             </select>
+            {VOICE_RECOMMENDED[effective].model !== effModel && (
+              <button type="button" onClick={() => setModel(VOICE_RECOMMENDED[effective].model)} className="text-[11px] font-bold text-indigo-600">
+                ⭐ استخدم الموصى به: {VOICE_RECOMMENDED[effective].model}
+              </button>
+            )}
           </label>
           <label className="space-y-1">
             <span className="text-xs font-bold text-gray-700">الصوت</span>
@@ -270,6 +279,7 @@ export default function VoiceSettings() {
               <select value={effVoice} onChange={(e) => setVoice(e.target.value)} className={select}>
                 {catalog.voices.map((v) => (
                   <option key={v.id} value={v.id}>
+                    {v.id === VOICE_RECOMMENDED[effective as 'openai' | 'gemini' | 'elevenlabs']?.voice ? '⭐ ' : ''}
                     {v.label}
                   </option>
                 ))}

@@ -7,10 +7,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 // ============================================================================
 
 export type VoiceProvider = 'browser' | 'gemini' | 'openai' | 'elevenlabs';
+export { VOICE_RECOMMENDED, VOICE_MODEL_NOTES } from './voice-presets';
 
 export const VOICE_CATALOG: Record<Exclude<VoiceProvider, 'browser'>, { models: string[]; voices: Array<{ id: string; label: string }> }> = {
   gemini: {
-    models: ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'],
+    models: ['gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-pro-preview-tts'],
     voices: [
       { id: 'Kore', label: 'Kore — أنثوي واثق' },
       { id: 'Aoede', label: 'Aoede — أنثوي دافئ' },
@@ -41,10 +42,14 @@ export const VOICE_CATALOG: Record<Exclude<VoiceProvider, 'browser'>, { models: 
     ],
   },
   elevenlabs: {
-    models: ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5'],
+    models: ['eleven_flash_v2_5', 'eleven_multilingual_v2', 'eleven_turbo_v2_5'],
     voices: [], // بتتجاب من حساب ElevenLabs نفسه
   },
 };
+
+/** توجيه النطق: هادي وبطيء وواضح لطفل صغير، وبنفس لهجة الكلام */
+const KID_VOICE_DIRECTION =
+  'اتكلمي بصوت أخصائية تخاطب دافية ومبتسمة بتكلم طفل عنده من 3 لـ 7 سنين: بطء خفيف، نطق كل حرف بوضوح، وقفات قصيرة بين الجمل، ونبرة مشجعة. اتكلمي بنفس لهجة الكلام المكتوب بالظبط (لو مصري يبقى مصري صريح، لو خليجي خليجي، لو إنجليزي إنجليزي أمريكي بسيط).';
 
 export interface VoiceConfig {
   provider: VoiceProvider;
@@ -89,8 +94,8 @@ export async function synthesizeSpeech(text: string, cfg: VoiceConfig): Promise<
         input,
         response_format: 'mp3',
         ...(cfg.model.includes('gpt-4o')
-          ? { instructions: 'تحدثي بالعربية بصوت أخصائية تخاطب دافئة ومشجعة للأطفال، بنطق واضح وبطيء قليلاً، وبنفس لهجة النص.' }
-          : {}),
+          ? { instructions: KID_VOICE_DIRECTION }
+          : { speed: 0.92 }),
       }),
     });
     if (!res.ok) throw new Error(`OpenAI TTS ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -102,7 +107,9 @@ export async function synthesizeSpeech(text: string, cfg: VoiceConfig): Promise<
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `قوليها بصوت أخصائية تخاطب دافئة ومشجعة لطفل، بنطق عربي واضح: ${input}` }] }],
+        contents: [{ parts: [{ text: `${KID_VOICE_DIRECTION}
+اقرئي الكلام ده بالظبط من غير ما تزوّدي حاجة:
+${input}` }] }],
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice || 'Kore' } } },
@@ -120,7 +127,7 @@ export async function synthesizeSpeech(text: string, cfg: VoiceConfig): Promise<
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voice)}?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'xi-api-key': cfg.apiKey },
-    body: JSON.stringify({ text: input, model_id: cfg.model, voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.3 } }),
+    body: JSON.stringify({ text: input, model_id: cfg.model, voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0.25, speed: 0.92 } }),
   });
   if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return { audio: Buffer.from(await res.arrayBuffer()), mime: 'audio/mpeg' };

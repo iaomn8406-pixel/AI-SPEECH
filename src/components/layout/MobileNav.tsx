@@ -6,11 +6,13 @@ import { Home, Sparkles, Bot, UserCircle2, Video, Stethoscope, ShieldAlert, Crow
 import Link from 'next/link';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
-import { pageEnabled, pageKeyForHref } from '@/lib/site/pages';
+import { pageKeyForHref } from '@/lib/site/pages';
+import { usePageVisibility } from '@/lib/site/use-page-visible';
 
 export default function MobileNav() {
   const pathname = usePathname();
   useStoreVersion();
+  const isVisible = usePageVisibility();
   const role = AppStore.getProfile()?.role;
 
   // إخفاء الشريط داخل الجلسة التفاعلية لتركيز الطفل
@@ -55,7 +57,7 @@ export default function MobileNav() {
         {tabs
           .filter((t) => {
             const key = pageKeyForHref(t.href);
-            return !key || pageEnabled(AppStore.getSettings().page_visibility, key);
+            return !key || isVisible(key) === true;
           })
           .map((tab) => {
           const isActive = pathname === tab.href;

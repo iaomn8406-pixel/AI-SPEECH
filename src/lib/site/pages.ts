@@ -22,3 +22,24 @@ export function pageKeyForHref(href: string): PageKey | null {
   const p = TOGGLEABLE_PAGES.find((x) => href === x.href || href.startsWith(`${x.href}/`));
   return p ? p.key : null;
 }
+
+const CACHE_KEY = 'nutq-pages';
+
+/** آخر حالة معروفة للصفحات (من الزيارة اللي فاتت) — بتتقري بعد أول رسم بس */
+export function readPageCache(): Record<string, boolean> | null {
+  try {
+    const v = localStorage.getItem(CACHE_KEY);
+    return v ? (JSON.parse(v) as Record<string, boolean>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePageCache(visibility: Record<string, boolean> | undefined) {
+  try {
+    const map = Object.fromEntries(TOGGLEABLE_PAGES.map((p) => [p.key, pageEnabled(visibility, p.key)]));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(map));
+  } catch {
+    /* التخزين مقفول */
+  }
+}

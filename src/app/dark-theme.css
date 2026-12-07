@@ -652,3 +652,154 @@ html.dark body { background-color: var(--dm-page); color: var(--dm-text); }
 
 /* زرار أبيض مكتوب عليه بلون غامق جداً (950) غالباً فوق صورة أو تدرّج: يفضل أبيض في الداكن كمان */
 .dark .bg-white[class*="text-"][class*="-950"] { background-color: #ffffff; }
+
+/* ===== تكملة الوضع الداكن: الكلاسات اللي فيها شفافية (/70) وحالات hover/focus والخطوط بين الصفوف ===== */
+.dark :is([class~="hover:bg-gray-50"],[class*="hover:bg-gray-50/"],[class~="hover:bg-slate-50"],[class*="hover:bg-slate-50/"],[class~="hover:bg-white"]):hover { background-color: var(--dm-raised); }
+.dark :is([class~="hover:bg-slate-200"],[class*="hover:bg-slate-200/"],[class~="hover:bg-gray-200"]):hover { background-color: var(--dm-raised-3); }
+.dark :is([class*="bg-slate-50/"],[class*="bg-gray-50/"]) { background-color: var(--dm-sunken); }
+.dark :is([class*="bg-slate-200/"],[class*="bg-gray-200/"]) { background-color: var(--dm-raised-2); }
+.dark :is([class~="focus:bg-white"]):focus { background-color: var(--dm-surface); }
+.dark :is([class~="border-gray-50"],[class*="border-gray-50/"],[class*="border-gray-100/"],[class*="border-gray-200/"],[class*="border-slate-200/"]) { border-color: var(--dm-border); }
+.dark :is([class~="hover:border-gray-300"],[class~="hover:border-gray-200"]):hover { border-color: var(--dm-border-strong); }
+.dark .border-slate-800 { border-color: var(--dm-border); }
+.dark :is(.divide-gray-50,.divide-gray-100,.divide-gray-200,.divide-slate-100,.divide-slate-200) > :not(:last-child) { border-color: var(--dm-border); }
+.dark :is(.divide-y,.divide-x) > :not(:last-child) { border-color: var(--dm-border); }
+.dark :is([class~="hover:text-gray-900"],[class~="hover:text-gray-700"],[class~="hover:text-gray-600"]):hover { color: var(--dm-text); }
+.dark .text-slate-300 { color: var(--dm-text-6); }
+.dark :is([class*="bg-indigo-50/"],[class*="bg-indigo-100/"]) { background-color: color-mix(in oklab, #12968A 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-indigo-50"],[class*="hover:bg-indigo-50/"],[class*="hover:bg-indigo-100/"]):hover { background-color: color-mix(in oklab, #12968A 20%, var(--dm-surface)); }
+.dark :is([class~="border-indigo-50"],[class*="border-indigo-50/"],[class*="border-indigo-100/"],[class*="border-indigo-200/"],[class*="border-indigo-300/"],[class~="ring-indigo-50"],[class~="ring-indigo-100"],[class~="ring-indigo-200"],[class~="ring-indigo-300"]) { border-color: color-mix(in oklab, #12968A 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #12968A 45%, transparent); }
+.dark :is([class~="hover:border-indigo-200"],[class~="hover:border-indigo-300"]):hover { border-color: color-mix(in oklab, #12968A 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-indigo-800"],[class~="hover:text-indigo-900"],[class~="group-hover:text-indigo-600"]):is(:hover, .group:hover *) { color: #67D2C2; }
+.dark :is([class*="from-indigo-50/"]) { --tw-gradient-from: color-mix(in oklab, #12968A 12%, var(--dm-page)); }
+.dark :is([class*="via-indigo-50/"]) { --tw-gradient-via: color-mix(in oklab, #12968A 12%, var(--dm-page)); }
+.dark :is([class*="to-indigo-50/"]) { --tw-gradient-to: color-mix(in oklab, #12968A 12%, var(--dm-page)); }
+.dark :is([class*="bg-purple-50/"],[class*="bg-purple-100/"]) { background-color: color-mix(in oklab, #1587AA 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-purple-50"],[class*="hover:bg-purple-50/"],[class*="hover:bg-purple-100/"]):hover { background-color: color-mix(in oklab, #1587AA 20%, var(--dm-surface)); }
+.dark :is([class~="border-purple-50"],[class*="border-purple-50/"],[class*="border-purple-100/"],[class*="border-purple-200/"],[class*="border-purple-300/"],[class~="ring-purple-50"],[class~="ring-purple-100"],[class~="ring-purple-200"],[class~="ring-purple-300"]) { border-color: color-mix(in oklab, #1587AA 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #1587AA 45%, transparent); }
+.dark :is([class~="hover:border-purple-200"],[class~="hover:border-purple-300"]):hover { border-color: color-mix(in oklab, #1587AA 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-purple-800"],[class~="hover:text-purple-900"],[class~="group-hover:text-purple-600"]):is(:hover, .group:hover *) { color: #62C1DB; }
+.dark :is([class*="from-purple-50/"]) { --tw-gradient-from: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="via-purple-50/"]) { --tw-gradient-via: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="to-purple-50/"]) { --tw-gradient-to: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="bg-violet-50/"],[class*="bg-violet-100/"]) { background-color: color-mix(in oklab, #1587AA 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-violet-50"],[class*="hover:bg-violet-50/"],[class*="hover:bg-violet-100/"]):hover { background-color: color-mix(in oklab, #1587AA 20%, var(--dm-surface)); }
+.dark :is([class~="border-violet-50"],[class*="border-violet-50/"],[class*="border-violet-100/"],[class*="border-violet-200/"],[class*="border-violet-300/"],[class~="ring-violet-50"],[class~="ring-violet-100"],[class~="ring-violet-200"],[class~="ring-violet-300"]) { border-color: color-mix(in oklab, #1587AA 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #1587AA 45%, transparent); }
+.dark :is([class~="hover:border-violet-200"],[class~="hover:border-violet-300"]):hover { border-color: color-mix(in oklab, #1587AA 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-violet-800"],[class~="hover:text-violet-900"],[class~="group-hover:text-violet-600"]):is(:hover, .group:hover *) { color: #62C1DB; }
+.dark :is([class*="from-violet-50/"]) { --tw-gradient-from: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="via-violet-50/"]) { --tw-gradient-via: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="to-violet-50/"]) { --tw-gradient-to: color-mix(in oklab, #1587AA 12%, var(--dm-page)); }
+.dark :is([class*="bg-fuchsia-50/"],[class*="bg-fuchsia-100/"]) { background-color: color-mix(in oklab, #FF7A59 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-fuchsia-50"],[class*="hover:bg-fuchsia-50/"],[class*="hover:bg-fuchsia-100/"]):hover { background-color: color-mix(in oklab, #FF7A59 20%, var(--dm-surface)); }
+.dark :is([class~="border-fuchsia-50"],[class*="border-fuchsia-50/"],[class*="border-fuchsia-100/"],[class*="border-fuchsia-200/"],[class*="border-fuchsia-300/"],[class~="ring-fuchsia-50"],[class~="ring-fuchsia-100"],[class~="ring-fuchsia-200"],[class~="ring-fuchsia-300"]) { border-color: color-mix(in oklab, #FF7A59 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #FF7A59 45%, transparent); }
+.dark :is([class~="hover:border-fuchsia-200"],[class~="hover:border-fuchsia-300"]):hover { border-color: color-mix(in oklab, #FF7A59 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-fuchsia-800"],[class~="hover:text-fuchsia-900"],[class~="group-hover:text-fuchsia-600"]):is(:hover, .group:hover *) { color: #FFA68B; }
+.dark :is([class*="from-fuchsia-50/"]) { --tw-gradient-from: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="via-fuchsia-50/"]) { --tw-gradient-via: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="to-fuchsia-50/"]) { --tw-gradient-to: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="bg-pink-50/"],[class*="bg-pink-100/"]) { background-color: color-mix(in oklab, #FF7A59 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-pink-50"],[class*="hover:bg-pink-50/"],[class*="hover:bg-pink-100/"]):hover { background-color: color-mix(in oklab, #FF7A59 20%, var(--dm-surface)); }
+.dark :is([class~="border-pink-50"],[class*="border-pink-50/"],[class*="border-pink-100/"],[class*="border-pink-200/"],[class*="border-pink-300/"],[class~="ring-pink-50"],[class~="ring-pink-100"],[class~="ring-pink-200"],[class~="ring-pink-300"]) { border-color: color-mix(in oklab, #FF7A59 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #FF7A59 45%, transparent); }
+.dark :is([class~="hover:border-pink-200"],[class~="hover:border-pink-300"]):hover { border-color: color-mix(in oklab, #FF7A59 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-pink-800"],[class~="hover:text-pink-900"],[class~="group-hover:text-pink-600"]):is(:hover, .group:hover *) { color: #FFA68B; }
+.dark :is([class*="from-pink-50/"]) { --tw-gradient-from: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="via-pink-50/"]) { --tw-gradient-via: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="to-pink-50/"]) { --tw-gradient-to: color-mix(in oklab, #FF7A59 12%, var(--dm-page)); }
+.dark :is([class*="bg-rose-50/"],[class*="bg-rose-100/"]) { background-color: color-mix(in oklab, #f43f5e 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-rose-50"],[class*="hover:bg-rose-50/"],[class*="hover:bg-rose-100/"]):hover { background-color: color-mix(in oklab, #f43f5e 20%, var(--dm-surface)); }
+.dark :is([class~="border-rose-50"],[class*="border-rose-50/"],[class*="border-rose-100/"],[class*="border-rose-200/"],[class*="border-rose-300/"],[class~="ring-rose-50"],[class~="ring-rose-100"],[class~="ring-rose-200"],[class~="ring-rose-300"]) { border-color: color-mix(in oklab, #f43f5e 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #f43f5e 45%, transparent); }
+.dark :is([class~="hover:border-rose-200"],[class~="hover:border-rose-300"]):hover { border-color: color-mix(in oklab, #f43f5e 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-rose-800"],[class~="hover:text-rose-900"],[class~="group-hover:text-rose-600"]):is(:hover, .group:hover *) { color: #fda4af; }
+.dark :is([class*="from-rose-50/"]) { --tw-gradient-from: color-mix(in oklab, #f43f5e 12%, var(--dm-page)); }
+.dark :is([class*="via-rose-50/"]) { --tw-gradient-via: color-mix(in oklab, #f43f5e 12%, var(--dm-page)); }
+.dark :is([class*="to-rose-50/"]) { --tw-gradient-to: color-mix(in oklab, #f43f5e 12%, var(--dm-page)); }
+.dark :is([class*="bg-red-50/"],[class*="bg-red-100/"]) { background-color: color-mix(in oklab, #ef4444 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-red-50"],[class*="hover:bg-red-50/"],[class*="hover:bg-red-100/"]):hover { background-color: color-mix(in oklab, #ef4444 20%, var(--dm-surface)); }
+.dark :is([class~="border-red-50"],[class*="border-red-50/"],[class*="border-red-100/"],[class*="border-red-200/"],[class*="border-red-300/"],[class~="ring-red-50"],[class~="ring-red-100"],[class~="ring-red-200"],[class~="ring-red-300"]) { border-color: color-mix(in oklab, #ef4444 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #ef4444 45%, transparent); }
+.dark :is([class~="hover:border-red-200"],[class~="hover:border-red-300"]):hover { border-color: color-mix(in oklab, #ef4444 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-red-800"],[class~="hover:text-red-900"],[class~="group-hover:text-red-600"]):is(:hover, .group:hover *) { color: #fca5a5; }
+.dark :is([class*="from-red-50/"]) { --tw-gradient-from: color-mix(in oklab, #ef4444 12%, var(--dm-page)); }
+.dark :is([class*="via-red-50/"]) { --tw-gradient-via: color-mix(in oklab, #ef4444 12%, var(--dm-page)); }
+.dark :is([class*="to-red-50/"]) { --tw-gradient-to: color-mix(in oklab, #ef4444 12%, var(--dm-page)); }
+.dark :is([class*="bg-orange-50/"],[class*="bg-orange-100/"]) { background-color: color-mix(in oklab, #f97316 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-orange-50"],[class*="hover:bg-orange-50/"],[class*="hover:bg-orange-100/"]):hover { background-color: color-mix(in oklab, #f97316 20%, var(--dm-surface)); }
+.dark :is([class~="border-orange-50"],[class*="border-orange-50/"],[class*="border-orange-100/"],[class*="border-orange-200/"],[class*="border-orange-300/"],[class~="ring-orange-50"],[class~="ring-orange-100"],[class~="ring-orange-200"],[class~="ring-orange-300"]) { border-color: color-mix(in oklab, #f97316 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #f97316 45%, transparent); }
+.dark :is([class~="hover:border-orange-200"],[class~="hover:border-orange-300"]):hover { border-color: color-mix(in oklab, #f97316 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-orange-800"],[class~="hover:text-orange-900"],[class~="group-hover:text-orange-600"]):is(:hover, .group:hover *) { color: #fdba74; }
+.dark :is([class*="from-orange-50/"]) { --tw-gradient-from: color-mix(in oklab, #f97316 12%, var(--dm-page)); }
+.dark :is([class*="via-orange-50/"]) { --tw-gradient-via: color-mix(in oklab, #f97316 12%, var(--dm-page)); }
+.dark :is([class*="to-orange-50/"]) { --tw-gradient-to: color-mix(in oklab, #f97316 12%, var(--dm-page)); }
+.dark :is([class*="bg-amber-50/"],[class*="bg-amber-100/"]) { background-color: color-mix(in oklab, #f59e0b 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-amber-50"],[class*="hover:bg-amber-50/"],[class*="hover:bg-amber-100/"]):hover { background-color: color-mix(in oklab, #f59e0b 20%, var(--dm-surface)); }
+.dark :is([class~="border-amber-50"],[class*="border-amber-50/"],[class*="border-amber-100/"],[class*="border-amber-200/"],[class*="border-amber-300/"],[class~="ring-amber-50"],[class~="ring-amber-100"],[class~="ring-amber-200"],[class~="ring-amber-300"]) { border-color: color-mix(in oklab, #f59e0b 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #f59e0b 45%, transparent); }
+.dark :is([class~="hover:border-amber-200"],[class~="hover:border-amber-300"]):hover { border-color: color-mix(in oklab, #f59e0b 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-amber-800"],[class~="hover:text-amber-900"],[class~="group-hover:text-amber-600"]):is(:hover, .group:hover *) { color: #fcd34d; }
+.dark :is([class*="from-amber-50/"]) { --tw-gradient-from: color-mix(in oklab, #f59e0b 12%, var(--dm-page)); }
+.dark :is([class*="via-amber-50/"]) { --tw-gradient-via: color-mix(in oklab, #f59e0b 12%, var(--dm-page)); }
+.dark :is([class*="to-amber-50/"]) { --tw-gradient-to: color-mix(in oklab, #f59e0b 12%, var(--dm-page)); }
+.dark :is([class*="bg-yellow-50/"],[class*="bg-yellow-100/"]) { background-color: color-mix(in oklab, #eab308 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-yellow-50"],[class*="hover:bg-yellow-50/"],[class*="hover:bg-yellow-100/"]):hover { background-color: color-mix(in oklab, #eab308 20%, var(--dm-surface)); }
+.dark :is([class~="border-yellow-50"],[class*="border-yellow-50/"],[class*="border-yellow-100/"],[class*="border-yellow-200/"],[class*="border-yellow-300/"],[class~="ring-yellow-50"],[class~="ring-yellow-100"],[class~="ring-yellow-200"],[class~="ring-yellow-300"]) { border-color: color-mix(in oklab, #eab308 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #eab308 45%, transparent); }
+.dark :is([class~="hover:border-yellow-200"],[class~="hover:border-yellow-300"]):hover { border-color: color-mix(in oklab, #eab308 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-yellow-800"],[class~="hover:text-yellow-900"],[class~="group-hover:text-yellow-600"]):is(:hover, .group:hover *) { color: #fde047; }
+.dark :is([class*="from-yellow-50/"]) { --tw-gradient-from: color-mix(in oklab, #eab308 12%, var(--dm-page)); }
+.dark :is([class*="via-yellow-50/"]) { --tw-gradient-via: color-mix(in oklab, #eab308 12%, var(--dm-page)); }
+.dark :is([class*="to-yellow-50/"]) { --tw-gradient-to: color-mix(in oklab, #eab308 12%, var(--dm-page)); }
+.dark :is([class*="bg-emerald-50/"],[class*="bg-emerald-100/"]) { background-color: color-mix(in oklab, #10b981 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-emerald-50"],[class*="hover:bg-emerald-50/"],[class*="hover:bg-emerald-100/"]):hover { background-color: color-mix(in oklab, #10b981 20%, var(--dm-surface)); }
+.dark :is([class~="border-emerald-50"],[class*="border-emerald-50/"],[class*="border-emerald-100/"],[class*="border-emerald-200/"],[class*="border-emerald-300/"],[class~="ring-emerald-50"],[class~="ring-emerald-100"],[class~="ring-emerald-200"],[class~="ring-emerald-300"]) { border-color: color-mix(in oklab, #10b981 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #10b981 45%, transparent); }
+.dark :is([class~="hover:border-emerald-200"],[class~="hover:border-emerald-300"]):hover { border-color: color-mix(in oklab, #10b981 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-emerald-800"],[class~="hover:text-emerald-900"],[class~="group-hover:text-emerald-600"]):is(:hover, .group:hover *) { color: #6ee7b7; }
+.dark :is([class*="from-emerald-50/"]) { --tw-gradient-from: color-mix(in oklab, #10b981 12%, var(--dm-page)); }
+.dark :is([class*="via-emerald-50/"]) { --tw-gradient-via: color-mix(in oklab, #10b981 12%, var(--dm-page)); }
+.dark :is([class*="to-emerald-50/"]) { --tw-gradient-to: color-mix(in oklab, #10b981 12%, var(--dm-page)); }
+.dark :is([class*="bg-green-50/"],[class*="bg-green-100/"]) { background-color: color-mix(in oklab, #22c55e 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-green-50"],[class*="hover:bg-green-50/"],[class*="hover:bg-green-100/"]):hover { background-color: color-mix(in oklab, #22c55e 20%, var(--dm-surface)); }
+.dark :is([class~="border-green-50"],[class*="border-green-50/"],[class*="border-green-100/"],[class*="border-green-200/"],[class*="border-green-300/"],[class~="ring-green-50"],[class~="ring-green-100"],[class~="ring-green-200"],[class~="ring-green-300"]) { border-color: color-mix(in oklab, #22c55e 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #22c55e 45%, transparent); }
+.dark :is([class~="hover:border-green-200"],[class~="hover:border-green-300"]):hover { border-color: color-mix(in oklab, #22c55e 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-green-800"],[class~="hover:text-green-900"],[class~="group-hover:text-green-600"]):is(:hover, .group:hover *) { color: #86efac; }
+.dark :is([class*="from-green-50/"]) { --tw-gradient-from: color-mix(in oklab, #22c55e 12%, var(--dm-page)); }
+.dark :is([class*="via-green-50/"]) { --tw-gradient-via: color-mix(in oklab, #22c55e 12%, var(--dm-page)); }
+.dark :is([class*="to-green-50/"]) { --tw-gradient-to: color-mix(in oklab, #22c55e 12%, var(--dm-page)); }
+.dark :is([class*="bg-teal-50/"],[class*="bg-teal-100/"]) { background-color: color-mix(in oklab, #14b8a6 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-teal-50"],[class*="hover:bg-teal-50/"],[class*="hover:bg-teal-100/"]):hover { background-color: color-mix(in oklab, #14b8a6 20%, var(--dm-surface)); }
+.dark :is([class~="border-teal-50"],[class*="border-teal-50/"],[class*="border-teal-100/"],[class*="border-teal-200/"],[class*="border-teal-300/"],[class~="ring-teal-50"],[class~="ring-teal-100"],[class~="ring-teal-200"],[class~="ring-teal-300"]) { border-color: color-mix(in oklab, #14b8a6 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #14b8a6 45%, transparent); }
+.dark :is([class~="hover:border-teal-200"],[class~="hover:border-teal-300"]):hover { border-color: color-mix(in oklab, #14b8a6 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-teal-800"],[class~="hover:text-teal-900"],[class~="group-hover:text-teal-600"]):is(:hover, .group:hover *) { color: #5eead4; }
+.dark :is([class*="from-teal-50/"]) { --tw-gradient-from: color-mix(in oklab, #14b8a6 12%, var(--dm-page)); }
+.dark :is([class*="via-teal-50/"]) { --tw-gradient-via: color-mix(in oklab, #14b8a6 12%, var(--dm-page)); }
+.dark :is([class*="to-teal-50/"]) { --tw-gradient-to: color-mix(in oklab, #14b8a6 12%, var(--dm-page)); }
+.dark :is([class*="bg-sky-50/"],[class*="bg-sky-100/"]) { background-color: color-mix(in oklab, #0ea5e9 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-sky-50"],[class*="hover:bg-sky-50/"],[class*="hover:bg-sky-100/"]):hover { background-color: color-mix(in oklab, #0ea5e9 20%, var(--dm-surface)); }
+.dark :is([class~="border-sky-50"],[class*="border-sky-50/"],[class*="border-sky-100/"],[class*="border-sky-200/"],[class*="border-sky-300/"],[class~="ring-sky-50"],[class~="ring-sky-100"],[class~="ring-sky-200"],[class~="ring-sky-300"]) { border-color: color-mix(in oklab, #0ea5e9 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #0ea5e9 45%, transparent); }
+.dark :is([class~="hover:border-sky-200"],[class~="hover:border-sky-300"]):hover { border-color: color-mix(in oklab, #0ea5e9 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-sky-800"],[class~="hover:text-sky-900"],[class~="group-hover:text-sky-600"]):is(:hover, .group:hover *) { color: #7dd3fc; }
+.dark :is([class*="from-sky-50/"]) { --tw-gradient-from: color-mix(in oklab, #0ea5e9 12%, var(--dm-page)); }
+.dark :is([class*="via-sky-50/"]) { --tw-gradient-via: color-mix(in oklab, #0ea5e9 12%, var(--dm-page)); }
+.dark :is([class*="to-sky-50/"]) { --tw-gradient-to: color-mix(in oklab, #0ea5e9 12%, var(--dm-page)); }
+.dark :is([class*="bg-blue-50/"],[class*="bg-blue-100/"]) { background-color: color-mix(in oklab, #3b82f6 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-blue-50"],[class*="hover:bg-blue-50/"],[class*="hover:bg-blue-100/"]):hover { background-color: color-mix(in oklab, #3b82f6 20%, var(--dm-surface)); }
+.dark :is([class~="border-blue-50"],[class*="border-blue-50/"],[class*="border-blue-100/"],[class*="border-blue-200/"],[class*="border-blue-300/"],[class~="ring-blue-50"],[class~="ring-blue-100"],[class~="ring-blue-200"],[class~="ring-blue-300"]) { border-color: color-mix(in oklab, #3b82f6 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #3b82f6 45%, transparent); }
+.dark :is([class~="hover:border-blue-200"],[class~="hover:border-blue-300"]):hover { border-color: color-mix(in oklab, #3b82f6 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-blue-800"],[class~="hover:text-blue-900"],[class~="group-hover:text-blue-600"]):is(:hover, .group:hover *) { color: #93c5fd; }
+.dark :is([class*="from-blue-50/"]) { --tw-gradient-from: color-mix(in oklab, #3b82f6 12%, var(--dm-page)); }
+.dark :is([class*="via-blue-50/"]) { --tw-gradient-via: color-mix(in oklab, #3b82f6 12%, var(--dm-page)); }
+.dark :is([class*="to-blue-50/"]) { --tw-gradient-to: color-mix(in oklab, #3b82f6 12%, var(--dm-page)); }
+.dark :is([class*="bg-cyan-50/"],[class*="bg-cyan-100/"]) { background-color: color-mix(in oklab, #06b6d4 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-cyan-50"],[class*="hover:bg-cyan-50/"],[class*="hover:bg-cyan-100/"]):hover { background-color: color-mix(in oklab, #06b6d4 20%, var(--dm-surface)); }
+.dark :is([class~="border-cyan-50"],[class*="border-cyan-50/"],[class*="border-cyan-100/"],[class*="border-cyan-200/"],[class*="border-cyan-300/"],[class~="ring-cyan-50"],[class~="ring-cyan-100"],[class~="ring-cyan-200"],[class~="ring-cyan-300"]) { border-color: color-mix(in oklab, #06b6d4 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #06b6d4 45%, transparent); }
+.dark :is([class~="hover:border-cyan-200"],[class~="hover:border-cyan-300"]):hover { border-color: color-mix(in oklab, #06b6d4 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-cyan-800"],[class~="hover:text-cyan-900"],[class~="group-hover:text-cyan-600"]):is(:hover, .group:hover *) { color: #67e8f9; }
+.dark :is([class*="from-cyan-50/"]) { --tw-gradient-from: color-mix(in oklab, #06b6d4 12%, var(--dm-page)); }
+.dark :is([class*="via-cyan-50/"]) { --tw-gradient-via: color-mix(in oklab, #06b6d4 12%, var(--dm-page)); }
+.dark :is([class*="to-cyan-50/"]) { --tw-gradient-to: color-mix(in oklab, #06b6d4 12%, var(--dm-page)); }
+.dark :is([class*="bg-lime-50/"],[class*="bg-lime-100/"]) { background-color: color-mix(in oklab, #84cc16 13%, var(--dm-surface)); }
+.dark :is([class~="hover:bg-lime-50"],[class*="hover:bg-lime-50/"],[class*="hover:bg-lime-100/"]):hover { background-color: color-mix(in oklab, #84cc16 20%, var(--dm-surface)); }
+.dark :is([class~="border-lime-50"],[class*="border-lime-50/"],[class*="border-lime-100/"],[class*="border-lime-200/"],[class*="border-lime-300/"],[class~="ring-lime-50"],[class~="ring-lime-100"],[class~="ring-lime-200"],[class~="ring-lime-300"]) { border-color: color-mix(in oklab, #84cc16 38%, var(--dm-border)); --tw-ring-color: color-mix(in oklab, #84cc16 45%, transparent); }
+.dark :is([class~="hover:border-lime-200"],[class~="hover:border-lime-300"]):hover { border-color: color-mix(in oklab, #84cc16 60%, var(--dm-border)); }
+.dark :is([class~="hover:text-lime-800"],[class~="hover:text-lime-900"],[class~="group-hover:text-lime-600"]):is(:hover, .group:hover *) { color: #bef264; }
+.dark :is([class*="from-lime-50/"]) { --tw-gradient-from: color-mix(in oklab, #84cc16 12%, var(--dm-page)); }
+.dark :is([class*="via-lime-50/"]) { --tw-gradient-via: color-mix(in oklab, #84cc16 12%, var(--dm-page)); }
+.dark :is([class*="to-lime-50/"]) { --tw-gradient-to: color-mix(in oklab, #84cc16 12%, var(--dm-page)); }
+html.dark ::selection { background-color: rgba(46, 196, 176, 0.45); color: #ffffff; }

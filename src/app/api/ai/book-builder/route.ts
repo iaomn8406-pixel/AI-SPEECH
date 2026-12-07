@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     const out = await aiChat(cfg, [{ role: 'system', content: bookBuilderPrompt(maxPages) }, ...messages], {
       temperature: 0.8,
       maxTokens: cfg.provider === 'gemini' ? 40000 : 16000,
-      json: true, knowledge: 'book' });
+      json: true, knowledge: 'book', ctx });
     await logUsage(ctx, 'book_builder', { provider: cfg.provider, model: cfg.model, tokens: out.tokens });
     const raw = out.content.replace(/^```(json)?/m, '').replace(/```\s*$/m, '');
     let parsed: { reply?: string; book?: Record<string, unknown> | null } = {};

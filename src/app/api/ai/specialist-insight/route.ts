@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 ملاحظات ولي الأمر: ${c.parent_notes || '-'}. ملاحظات الأخصائي: ${c.specialist_notes || '-'}.`;
 
   try {
-    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.5, maxTokens: 1200, knowledge: 'clinical' });
+    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.5, maxTokens: 1200, knowledge: 'clinical', ctx });
     await logUsage(ctx, 'spec_ai_assistant', { provider: cfg.provider, model: cfg.model, tokens: out.tokens, childId });
     return NextResponse.json({ summary: out.content.replace(/\*\*/g, ''), usedAI: true });
   } catch (err) {

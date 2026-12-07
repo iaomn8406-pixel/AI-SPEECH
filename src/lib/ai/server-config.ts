@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { clinicalKnowledge, type KnowledgeKind } from '@/lib/ai/knowledge';
+import type { AuthedContext } from '@/lib/api/guard';
 
 export type AIProviderType = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -119,9 +120,15 @@ export async function getCustomInstructions(): Promise<string> {
 /** بيضيف المرجعية العلمية + تعليمات الأدمن لتعليمات النظام (لأي مزود) */
 export async function withKnowledge(
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-  kind: KnowledgeKind
+  kind: KnowledgeKind,
+  ctx?: AuthedContext
 ) {
   let addition = clinicalKnowledge(kind, await getCustomInstructions());
+  // مين اللي بيكلمه: اسمه ودوره وأطفاله ونتيجة تحديد المستوى (بصلاحياته هو بس)
+  if (ctx) {
+    const { userContextBlock } = await import('@/lib/ai/user-context');
+    addition += await userContextBlock(ctx);
+  }
   // مكتبة المعرفة: بندوّر بآخر رسالة من المستخدم (السؤال الحالي)
   if (kind !== 'none') {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
@@ -138,9 +145,9 @@ export async function withKnowledge(
 export async function aiChat(
   cfg: ResolvedAIConfig,
   rawMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-  opts: { temperature?: number; maxTokens?: number; json?: boolean; knowledge?: KnowledgeKind } = {}
+  opts: { temperature?: number; maxTokens?: number; json?: boolean; knowledge?: KnowledgeKind; ctx?: AuthedContext } = {}
 ): Promise<{ content: string; tokens: number }> {
-  const messages = await withKnowledge(rawMessages, opts.knowledge ?? 'core');
+  const messages = await withKnowledge(rawMessages, opts.knowledge ?? 'core', opts.ctx);
   const temperature = opts.temperature ?? 0.7;
   const maxTokens = opts.maxTokens ?? 1200;
 

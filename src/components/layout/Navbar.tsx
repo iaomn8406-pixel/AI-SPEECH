@@ -10,7 +10,8 @@ import BrandLogo from '@/components/common/BrandLogo';
 import NotificationsBell from './NotificationsBell';
 import MessagesIcon from './MessagesIcon';
 import Link from 'next/link';
-import { pageEnabled, pageKeyForHref } from '@/lib/site/pages';
+import { pageKeyForHref } from '@/lib/site/pages';
+import { usePageVisibility } from '@/lib/site/use-page-visible';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 
 export default function Navbar() {
@@ -20,6 +21,7 @@ export default function Navbar() {
   const [hidden, setHidden] = useState(false);
   const lastY = useRef(0);
   useStoreVersion();
+  const isVisible = usePageVisibility();
 
   useEffect(() => {
     const onScroll = () => {
@@ -60,7 +62,7 @@ export default function Navbar() {
     ...(role === 'parent' ? [{ href: '/parent', label: 'لوحتي' }] : []),
   ].filter((l) => {
     const key = pageKeyForHref(l.href);
-    return !key || pageEnabled(AppStore.getSettings().page_visibility, key);
+    return !key || isVisible(key) === true;
   });
 
   return (

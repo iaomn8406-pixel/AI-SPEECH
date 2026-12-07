@@ -6,6 +6,7 @@ import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
 import AdminHero from '@/components/admin/AdminHero';
+import ManageUserModal from '@/components/admin/ManageUserModal';
 import IntegrationsPanel from '@/components/admin/IntegrationsPanel';
 import MarketplacePanel from '@/components/admin/MarketplacePanel';
 import { AppStore } from '@/lib/store/app-store';
@@ -72,6 +73,7 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<Tab>('users');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | 'parent' | 'specialist' | 'admin'>('all');
+  const [payFilter, setPayFilter] = useState<'all' | 'paid' | 'free'>('all');
   const [subFilter, setSubFilter] = useState<'pending' | 'active' | 'all'>('pending');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -184,6 +186,9 @@ export default function AdminDashboardPage() {
     load();
   };
 
+  const activeSubOf = (userId: string) =>
+    subs.find((s) => s.user_id === userId && s.status === 'active' && (!s.expires_at || new Date(s.expires_at) > new Date())) || null;
+
   const filteredUsers = useMemo(
     () =>
       users.filter((u) => {
@@ -193,9 +198,11 @@ export default function AdminDashboardPage() {
           u.full_name.toLowerCase().includes(q) ||
           u.email.toLowerCase().includes(q) ||
           (u.promo_code || '').toLowerCase().includes(q);
-        return matches && (roleFilter === 'all' || u.role === roleFilter);
+        const paid = Boolean(activeSubOf(u.id));
+        return matches && (roleFilter === 'all' || u.role === roleFilter) && (payFilter === 'all' || (payFilter === 'paid' ? paid : !paid));
       }),
-    [users, search, roleFilter]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [users, search, roleFilter, payFilter, subs]
   );
 
   const filteredSubs = subs.filter((s) => (subFilter === 'all' ? true : s.status === subFilter));
@@ -293,6 +300,18 @@ export default function AdminDashboardPage() {
                   </button>
                 ))}
               </div>
+              <div className="flex gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold overflow-x-auto">
+                {(['all', 'paid', 'free'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setPayFilter(f)}
+                    className={`px-3 py-1.5 rounded-lg whitespace-nowrap ${payFilter === f ? 'bg-white text-indigo-600 shadow-xs' : ''}`}
+                  >
+                    {f === 'all' ? 'كل الاشتراكات' : f === 'paid' ? 'مشتركين' : 'مجاني'}
+                  </button>
+                ))}
+              </div>
               <div className="relative md:w-72">
                 <Search className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
                 <input
@@ -367,7 +386,21 @@ export default function AdminDashboardPage() {
                         <span className="font-bold">{u.sessions_count}</span>
                         {u.avg_accuracy !== null && <span className="text-gray-500"> • {u.avg_accuracy}%</span>}
                       </td>
-                      <td className="py-3 px-3 text-xs font-bold text-amber-700">{u.role === 'admin' ? '—' : planName(u.plan_id)}</td>
+                      <td className="py-3 px-3 text-xs">
+                        {u.role === 'admin' ? (
+                          '—'
+                        ) : (() => {
+                          const a = activeSubOf(u.id);
+                          return a ? (
+                            <span className="inline-flex flex-col gap-0.5">
+                              <span className="font-black text-emerald-700">مشترك • {planName(a.plan_id)}</span>
+                              <span className="text-[10px] text-gray-500">{a.expires_at ? `لحد ${new Date(a.expires_at).toLocaleDateString('ar-EG')}` : 'من غير انتهاء'}</span>
+                            </span>
+                          ) : (
+                            <span className="font-bold text-gray-500">مجاني</span>
+                          );
+                        })()}
+                      </td>
                       <td className="py-3 px-3">
                         <UserActions u={u} onUpdate={updateProfile} onGrant={() => setGrantFor(u)} />
                       </td>
@@ -471,7 +504,7 @@ export default function AdminDashboardPage() {
         )}
       </main>
 
-      {grantFor && <GrantPlanModal user={grantFor} plans={plans} onClose={() => setGrantFor(null)} onDone={load} />}
+      {grantFor && <ManageUserModal user={grantFor} plans={plans} subs={subs} onClose={() => setGrantFor(null)} onDone={load} />}
 
       <Footer />
       <MobileNav />
@@ -525,8 +558,8 @@ function UserActions({
         </button>
       )}
       {u.role !== 'admin' && (
-        <button type="button" onClick={onGrant} className="text-xs px-2 py-1.5 rounded-lg font-bold bg-amber-50 text-amber-700 flex items-center gap-1" title="منح باقة">
-          <Gift className="w-3.5 h-3.5" /> باقة
+        <button type="button" onClick={onGrant} className="text-xs px-2 py-1.5 rounded-lg font-bold bg-amber-50 text-amber-700 flex items-center gap-1" title="إدارة الاشتراك والكريديت والعروض">
+          <Gift className="w-3.5 h-3.5" /> إدارة
         </button>
       )}
       {!isMe && (
@@ -638,68 +671,6 @@ function ModerationList({
             </div>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function GrantPlanModal({ user, plans, onClose, onDone }: { user: AdminUser; plans: Plan[]; onClose: () => void; onDone: () => void }) {
-  const options = plans.filter((p) => p.audience === user.role && !p.is_default);
-  const [planId, setPlanId] = useState(options[0]?.id || '');
-  const [months, setMonths] = useState(1);
-  const [busy, setBusy] = useState(false);
-
-  const grant = async () => {
-    if (!planId) return;
-    setBusy(true);
-    const sb = AppStore.supabase!;
-    const starts = new Date();
-    const expires = new Date();
-    expires.setMonth(expires.getMonth() + months);
-    const { data, error } = await sb
-      .from('subscriptions')
-      .insert({ user_id: user.id, plan_id: planId, billing_cycle: months >= 12 ? 'yearly' : 'monthly', currency: 'EGP', payment_method: 'منحة من الإدارة' })
-      .select('id')
-      .single();
-    if (!error && data) {
-      await sb.from('subscriptions').update({ status: 'active', amount: 0, starts_at: starts.toISOString(), expires_at: expires.toISOString() }).eq('id', data.id);
-      await sb.from('notifications').insert({ user_id: user.id, type: 'subscription', title: 'تم منحك باقة مميزة 🎁', body: `لمدة ${months} شهر`, link: '/account' });
-    }
-    setBusy(false);
-    if (error) return alert(error.message);
-    onDone();
-    onClose();
-  };
-
-  return (
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl p-6 w-full max-w-sm space-y-4" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-black text-lg">منح باقة لـ {user.full_name}</h3>
-        {options.length === 0 ? (
-          <p className="text-sm text-gray-500">لا توجد باقات مدفوعة لهذا النوع من الحسابات.</p>
-        ) : (
-          <>
-            <select value={planId} onChange={(e) => setPlanId(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm">
-              {options.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name_ar}
-                </option>
-              ))}
-            </select>
-            <label className="block text-xs font-bold text-gray-700">
-              المدة بالأشهر
-              <input type="number" min={1} max={36} value={months} onChange={(e) => setMonths(Number(e.target.value) || 1)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm" />
-            </label>
-          </>
-        )}
-        <div className="flex gap-2">
-          <button type="button" disabled={busy || !planId} onClick={grant} className="flex-1 py-2.5 rounded-xl bg-amber-500 text-white font-bold text-sm disabled:opacity-60">
-            منح الباقة
-          </button>
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-sm">
-            إلغاء
-          </button>
-        </div>
       </div>
     </div>
   );

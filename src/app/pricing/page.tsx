@@ -11,6 +11,8 @@ import type { Audience, Plan, PlanFeature, PlatformFeature, PlatformSettings } f
 import { Check, X, Crown, Loader2, Sparkles, Stethoscope, Users, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import CouponField from '@/components/market/CouponField';
+import { receiptWhatsAppLink } from '@/lib/payments/manual';
+import { Copy, MessageCircle } from 'lucide-react';
 
 export default function PricingPage() {
   const { ready } = useStoreVersion();
@@ -207,7 +209,10 @@ function CheckoutModal({
   instructions: string;
   onClose: () => void;
 }) {
-  const [method, setMethod] = useState('InstaPay');
+  const payNumbers = AppStore.getSettings().manual_pay_numbers || [];
+  const adminWhatsApp = AppStore.getSettings().admin_whatsapp || '';
+  const [copied, setCopied] = useState<string | null>(null);
+  const [method, setMethod] = useState(payNumbers[0]?.methods[0] || 'InstaPay');
   const [reference, setReference] = useState('');
   const [payCfg, setPayCfg] = useState<{ online: boolean; manual: boolean } | null>(null);
   const [mode, setMode] = useState<'online' | 'manual'>('online');
@@ -253,7 +258,7 @@ function CheckoutModal({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === 'online') return payOnline();
-    if (reference.trim().length < 3) return setError('اكتب رقم العملية أو رقم المحفظة اللي حولت منها');
+    if (!adminWhatsApp && reference.trim().length < 3) return setError('اكتب رقم العملية أو رقم المحفظة اللي حولت منها');
     setBusy(true);
     setError('');
     try {
@@ -274,6 +279,33 @@ function CheckoutModal({
             <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-500" />
             <h3 className="text-lg font-black">تم استلام طلبك!</h3>
             <p className="text-sm text-gray-600">هنراجع التحويل ونفعّل باقتك في أقرب وقت، وهيوصلك إشعار فور التفعيل.</p>
+            {(() => {
+              const me = AppStore.getProfile();
+              const link =
+                me && adminWhatsApp
+                  ? receiptWhatsAppLink({
+                      adminNumber: adminWhatsApp,
+                      name: me.full_name,
+                      email: me.email,
+                      userId: me.id,
+                      plan: plan.name_ar,
+                      cycle: cycle === 'yearly' ? 'سنوي' : 'شهري',
+                      amount: formatPrice(finalAmount, currency),
+                      method,
+                      reference: reference.trim(),
+                    })
+                  : null;
+              return link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#25D366] text-white text-sm font-black"
+                >
+                  <MessageCircle className="w-5 h-5" /> ابعت إيصال التحويل على واتساب
+                </a>
+              ) : null;
+            })()}
             <Link href="/account" className="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">
               متابعة الطلب
             </Link>
@@ -317,18 +349,46 @@ function CheckoutModal({
                 </label>
               </div>
             )}
+            {payCfg && mode === 'manual' && payNumbers.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-gray-700">حوّل المبلغ على:</p>
+                {payNumbers.map((n) => (
+                  <div key={n.number} className="p-3 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-black text-lg text-gray-900 font-mono" dir="ltr">
+                        {n.number}
+                      </p>
+                      <p className="text-[11px] font-bold text-indigo-700">{n.methods.join(' • ')}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(n.number).catch(() => {});
+                        setCopied(n.number);
+                        setTimeout(() => setCopied(null), 1500);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold flex items-center gap-1 shrink-0"
+                    >
+                      {copied === n.number ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                      {copied === n.number ? 'اتنسخ' : 'نسخ'}
+                    </button>
+                  </div>
+                ))}
+                {adminWhatsApp && <p className="text-[11px] text-gray-500">بعد التحويل اضغط «تأكيد الطلب»، وهيظهرلك زرار تبعت بيه صورة الإيصال على واتساب.</p>}
+              </div>
+            )}
             {payCfg && mode === 'manual' && instructions && <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 leading-relaxed whitespace-pre-wrap">{instructions}</div>}
             {payCfg && mode === 'manual' && (<>
             <label className="block space-y-1">
               <span className="text-xs font-bold text-gray-700">طريقة الدفع</span>
               <select value={method} onChange={(e) => setMethod(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm">
-                {['InstaPay', 'فودافون كاش', 'اتصالات كاش', 'أورنج كاش', 'تحويل بنكي', 'PayPal', 'أخرى'].map((m) => (
+                {[...new Set([...payNumbers.flatMap((n) => n.methods), 'InstaPay', 'فودافون كاش', 'اتصالات كاش', 'أورنج كاش', 'تحويل بنكي', 'أخرى'])].map((m) => (
                   <option key={m}>{m}</option>
                 ))}
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-bold text-gray-700">رقم العملية / الرقم المحوَّل منه</span>
+              <span className="text-xs font-bold text-gray-700">رقم العملية / الرقم المحوَّل منه{adminWhatsApp ? ' (اختياري)' : ''}</span>
               <input value={reference} onChange={(e) => setReference(e.target.value)} dir="ltr" className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm" />
             </label>
             </>)}
