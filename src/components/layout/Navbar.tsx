@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { Menu, X, ShieldAlert, Stethoscope, Bot, LogOut, Crown } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
@@ -15,7 +16,26 @@ import ThemeToggle from '@/components/theme/ThemeToggle';
 export default function Navbar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // الهيدر بيستخبى لما تنزل في الصفحة ويرجع أول ما تطلع لفوق
+  const [hidden, setHidden] = useState(false);
+  const lastY = useRef(0);
   useStoreVersion();
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const diff = y - lastY.current;
+      if (y < 80) {
+        setHidden(false);
+        lastY.current = y;
+      } else if (Math.abs(diff) > 8) {
+        setHidden(diff > 0);
+        lastY.current = y;
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const profile = AppStore.getProfile();
   const isLoggedIn = Boolean(profile);
@@ -44,7 +64,8 @@ export default function Navbar() {
   });
 
   return (
-    <header className="sticky top-0 z-50 bg-[rgba(255,255,255,0.28)] dark:bg-[rgba(7,13,26,0.28)] backdrop-blur-md border-b border-[rgba(18,150,138,0.12)] dark:border-[rgba(255,255,255,0.06)]">
+    <>
+    <header className={`sticky top-0 z-50 transition-transform duration-300 ease-out ${hidden && !mobileMenuOpen ? '-translate-y-full' : ''} bg-[rgba(255,255,255,0.28)] dark:bg-[rgba(7,13,26,0.28)] backdrop-blur-md border-b border-[rgba(18,150,138,0.12)] dark:border-[rgba(255,255,255,0.06)]`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2">
           <div className="flex items-center shrink-0 min-w-0">
@@ -154,8 +175,11 @@ export default function Navbar() {
         </div>
       </div>
 
-      {mobileMenuOpen && (
-        <div className="xl:hidden fixed inset-0 top-16 sm:top-20 bg-black/40 backdrop-blur-xs z-50" onClick={() => setMobileMenuOpen(false)}>
+    </header>
+      {mobileMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+        <div className="xl:hidden fixed inset-0 top-16 sm:top-20 bg-black/40 backdrop-blur-xs z-[55]" onClick={() => setMobileMenuOpen(false)}>
           <div
             className="bg-white border-b border-indigo-100 px-5 py-5 space-y-4 max-h-[calc(100dvh-5rem)] overflow-y-auto shadow-2xl rounded-b-3xl drawer-down"
             onClick={(e) => e.stopPropagation()}
@@ -239,7 +263,9 @@ export default function Navbar() {
             )}
           </div>
         </div>
-      )}
-    </header>
+      ,
+          document.body
+        )}
+    </>
   );
 }
