@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 /** رسم أعمدة بسيط وخفيف (SVG) — بيتأقلم مع أي عرض */
 export default function MiniChart({
   data,
-  color = '#6366f1',
+  color = '#12968A',
   format = (v: number) => v.toLocaleString('ar-EG'),
   height = 160,
 }: {

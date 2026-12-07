@@ -9,6 +9,68 @@
   --foreground: #0f172a;
 }
 
+/* هوية نُطق: الألوان القديمة (indigo/purple/violet/pink/fuchsia) بقت بتشاور على ألوان الهوية
+   تيل (#12968A) + بحري + مرجاني (#FF7A59)، فالموقع كله اتغير من مكان واحد */
+@theme {
+  --color-indigo-50: #ECFAF7;
+  --color-indigo-100: #CFF3EC;
+  --color-indigo-200: #A0E6DA;
+  --color-indigo-300: #67D2C2;
+  --color-indigo-400: #32BBA8;
+  --color-indigo-500: #12968A;
+  --color-indigo-600: #0E8478;
+  --color-indigo-700: #0C6B62;
+  --color-indigo-800: #0D5751;
+  --color-indigo-900: #0D4844;
+  --color-indigo-950: #052B28;
+  --color-purple-50: #EBF7FB;
+  --color-purple-100: #CDEDF5;
+  --color-purple-200: #9CDAEA;
+  --color-purple-300: #62C1DB;
+  --color-purple-400: #2EA3C4;
+  --color-purple-500: #1587AA;
+  --color-purple-600: #0F6F8F;
+  --color-purple-700: #0F5A74;
+  --color-purple-800: #114B60;
+  --color-purple-900: #123F51;
+  --color-purple-950: #0A2836;
+  --color-violet-50: #EBF7FB;
+  --color-violet-100: #CDEDF5;
+  --color-violet-200: #9CDAEA;
+  --color-violet-300: #62C1DB;
+  --color-violet-400: #2EA3C4;
+  --color-violet-500: #1587AA;
+  --color-violet-600: #0F6F8F;
+  --color-violet-700: #0F5A74;
+  --color-violet-800: #114B60;
+  --color-violet-900: #123F51;
+  --color-violet-950: #0A2836;
+  --color-pink-50: #FFF3EF;
+  --color-pink-100: #FFE3DA;
+  --color-pink-200: #FFC7B6;
+  --color-pink-300: #FFA68B;
+  --color-pink-400: #FF8A6B;
+  --color-pink-500: #FF7A59;
+  --color-pink-600: #E85F3D;
+  --color-pink-700: #C9462A;
+  --color-pink-800: #A23A25;
+  --color-pink-900: #843324;
+  --color-pink-950: #47170F;
+  --color-fuchsia-50: #FFF3EF;
+  --color-fuchsia-100: #FFE3DA;
+  --color-fuchsia-200: #FFC7B6;
+  --color-fuchsia-300: #FFA68B;
+  --color-fuchsia-400: #FF8A6B;
+  --color-fuchsia-500: #FF7A59;
+  --color-fuchsia-600: #E85F3D;
+  --color-fuchsia-700: #C9462A;
+  --color-fuchsia-800: #A23A25;
+  --color-fuchsia-900: #843324;
+  --color-fuchsia-950: #47170F;
+  --color-brand: #12968A;
+  --color-coral: #FF7A59;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -46,10 +108,10 @@ body {
 
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 15px rgba(99, 102, 241, 0.2);
+    box-shadow: 0 0 15px rgba(18, 150, 138, 0.2);
   }
   50% {
-    box-shadow: 0 0 30px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 0 30px rgba(18, 150, 138, 0.45);
   }
 }
 
@@ -105,7 +167,7 @@ body {
   background-color: #e0e7ff !important;
   color: #3730a3 !important;
   font-weight: 800 !important;
-  border-bottom: 3px solid #4f46e5;
+  border-bottom: 3px solid #0E8478;
   transform: scale(1.05);
 }
 
@@ -214,7 +276,7 @@ button:not(:disabled):active {
   .card-lift:hover {
     transform: translateY(-4px);
     box-shadow: 0 18px 40px -18px rgba(79, 70, 229, 0.35);
-    border-color: rgba(129, 140, 248, 0.45);
+    border-color: rgba(50, 187, 168, 0.45);
   }
   main a.rounded-3xl:not(.card-lift),
   main a.rounded-2xl:not(.card-lift) {
@@ -272,7 +334,7 @@ nav a:hover svg {
 main input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
 main textarea:focus,
 main select:focus {
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+  box-shadow: 0 0 0 4px rgba(18, 150, 138, 0.12);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -307,3 +369,58 @@ main select:focus {
 @media (prefers-reduced-motion: reduce) {
   .sara-pop-in, .sara-pop-out { animation-duration: 0.01ms; }
 }
+
+/* ===================== الخلفية الكونية ===================== */
+html { background: #f3faf8; }
+html.dark { background: #070d1a; }
+.cosmic-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(18, 150, 138, 0.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(255, 122, 89, 0.08), transparent 60%),
+    linear-gradient(180deg, #f6fcfb 0%, #f3faf8 45%, #fbf6f1 100%);
+  transition: background 0.6s ease;
+}
+html.dark .cosmic-bg {
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(18, 150, 138, 0.22), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(255, 122, 89, 0.12), transparent 60%),
+    linear-gradient(180deg, #050a16 0%, #0a1224 50%, #070d1a 100%);
+}
+/* سحب ألوان (سديم) بتتحرك ببطء */
+.cosmic-nebula {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.35;
+  will-change: transform;
+}
+html.dark .cosmic-nebula { opacity: 0.45; }
+.cosmic-nebula-a { width: 46vmax; height: 46vmax; top: -12vmax; right: -10vmax; background: radial-gradient(circle, rgba(46, 196, 176, 0.55), transparent 65%); animation: nebulaA 38s ease-in-out infinite alternate; }
+.cosmic-nebula-b { width: 40vmax; height: 40vmax; bottom: -14vmax; left: -10vmax; background: radial-gradient(circle, rgba(255, 138, 107, 0.45), transparent 65%); animation: nebulaB 46s ease-in-out infinite alternate; }
+.cosmic-nebula-c { width: 30vmax; height: 30vmax; top: 35%; left: 30%; background: radial-gradient(circle, rgba(21, 135, 170, 0.35), transparent 65%); animation: nebulaC 54s ease-in-out infinite alternate; }
+@keyframes nebulaA { from { transform: translate(0, 0) scale(1); } to { transform: translate(-12vmax, 10vmax) scale(1.15); } }
+@keyframes nebulaB { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(14vmax, -8vmax) scale(0.95); } }
+@keyframes nebulaC { from { transform: translate(0, 0) scale(0.9); } to { transform: translate(-10vmax, -12vmax) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .cosmic-nebula { animation: none; } }
+
+/* خلفيات الصفحات الأساسية بقت شفافة عشان الكون يبان، والكروت فاضلة صلبة عشان القراءة */
+html body.bg-slate-50,
+html.dark body.bg-slate-50,
+.min-h-screen.bg-slate-50,
+.min-h-screen.bg-gray-50,
+.dark .min-h-screen.bg-slate-50,
+.dark .min-h-screen.bg-gray-50 { background-color: transparent; }
+
+/* ===================== تبديل الفاتح/الداكن ===================== */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+html.theme-fade, html.theme-fade * { transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease !important; }
+@keyframes themeIconIn { from { transform: rotate(-120deg) scale(0.4); opacity: 0; } to { transform: rotate(0) scale(1); opacity: 1; } }
+.theme-icon-in { animation: themeIconIn 0.5s cubic-bezier(0.22, 1, 0.36, 1); }

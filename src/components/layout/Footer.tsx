@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import React from 'react';
-import { Sparkles, Heart, ShieldCheck, Mail, Phone } from 'lucide-react';
+import { Heart, ShieldCheck, Mail, Phone } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -11,10 +11,9 @@ export default function Footer() {
           {/* Brand & Vision */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-md">
-                <Sparkles className="w-6 h-6 text-yellow-300" />
-              </div>
-              <span className="font-black text-2xl text-white">نُـطْـق | AI Speech</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-dark-480.webp" alt="شعار نُطق" width={96} height={123} className="w-20 h-auto shrink-0" loading="lazy" />
+              <span className="font-black text-2xl text-white">نُطق | AI Speech</span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed max-w-md">
               المنصة المتكاملة الأولى المدعومة بالذكاء الاصطناعي لمساعدة الأطفال على تجاوز تأخر الكلام، عسر القراءة، وتحسين النطق والتواصل الاجتماعي من خلال جلسات صوتية ومرئية تفاعلية ممتعة.

@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
 ${week.length ? `<ul style="margin:8px 0;padding-right:18px">${week.slice(0, 6).map((r) => `<li>${r.session_title_ar} — ${r.accuracy_percentage}%</li>`).join('')}</ul>` : '<p style="color:#b45309">مفيش جلسات الأسبوع ده — جلسة واحدة يومياً بتفرق جداً.</p>'}
 ${(goals || []).length ? `<p style="margin:6px 0 0">الأهداف: ${(goals || []).map((g) => `${g.title_ar} (${g.progress_percentage}%)`).join(' • ')}</p>` : ''}
 ${k.specialist_notes ? `<p style="margin:6px 0 0;color:#047857">ملاحظة الأخصائي: ${k.specialist_notes}</p>` : ''}
-<p style="margin:8px 0 0"><a href="${base}/parent/report?child=${k.id}" style="color:#4f46e5;font-weight:bold">التقرير الكامل (طباعة / PDF)</a></p>
+<p style="margin:8px 0 0"><a href="${base}/parent/report?child=${k.id}" style="color:#0E8478;font-weight:bold">التقرير الكامل (طباعة / PDF)</a></p>
 </div>`);
     }
     const r = await sendEmail(parent.email, 'تقرير نُطق الأسبوعي 📊', emailLayout(`تقرير الأسبوع — ${parent.full_name || ''}`, blocks.join(''), { label: 'افتح لوحة المتابعة', url: `${base}/parent` }));

@@ -162,7 +162,7 @@ function AnalyticsTab() {
         {(
           [
             ['revenue', `إيراد المنصة: ${Math.round(sum('revenue')).toLocaleString('ar-EG')} ج.م`, '#10b981', (v: number) => `${Math.round(v).toLocaleString('ar-EG')} ج.م`],
-            ['users', `حسابات جديدة: ${sum('users')}`, '#6366f1', undefined],
+            ['users', `حسابات جديدة: ${sum('users')}`, '#12968A', undefined],
             ['sessions', `جلسات اتعملت: ${sum('sessions')}`, '#f59e0b', undefined],
             ['ai', `استخدام الذكاء الاصطناعي: ${sum('ai')}`, '#a855f7', undefined],
           ] as const

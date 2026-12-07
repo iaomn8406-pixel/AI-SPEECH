@@ -33,7 +33,7 @@ export default function ThemeToggle({ className = '', withLabel = false }: { cla
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const next = () => {
+  const next = (e: React.MouseEvent<HTMLButtonElement>) => {
     const order: ThemePref[] = ['light', 'dark', 'system'];
     const n = order[(order.indexOf(pref) + 1) % order.length];
     setPref(n);
@@ -43,7 +43,33 @@ export default function ThemeToggle({ className = '', withLabel = false }: { cla
     } catch {
       /* التخزين مقفول: نطبق الوضع للصفحة دي بس */
     }
-    applyTheme(n);
+    const root = document.documentElement;
+    const willBeDark = n === 'dark' || (n === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (willBeDark === root.classList.contains('dark')) return applyTheme(n);
+
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
+    if (reduce || !doc.startViewTransition) {
+      // متصفحات من غير View Transitions: تبديل ناعم للألوان
+      root.classList.add('theme-fade');
+      applyTheme(n);
+      window.setTimeout(() => root.classList.remove('theme-fade'), 500);
+      return;
+    }
+    // دايرة بتكبر من مكان الزرار وتكشف الوضع الجديد على الصفحة كلها
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const t = doc.startViewTransition(() => applyTheme(n));
+    t.ready
+      .then(() => {
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 700, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      })
+      .catch(() => {});
   };
 
   const Icon = pref === 'dark' ? Moon : pref === 'light' ? Sun : Monitor;
@@ -56,7 +82,7 @@ export default function ThemeToggle({ className = '', withLabel = false }: { cla
       title={label}
       className={`flex items-center gap-2 rounded-xl text-gray-600 hover:bg-gray-100 transition-colors ${withLabel ? 'px-3 py-2.5 text-sm font-bold w-full' : 'p-2'} ${className}`}
     >
-      <Icon className="w-5 h-5 shrink-0" />
+      <Icon key={pref} className="w-5 h-5 shrink-0 theme-icon-in" />
       {withLabel && <span>{label}</span>}
     </button>
   );

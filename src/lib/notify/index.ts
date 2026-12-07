@@ -78,10 +78,10 @@ export function emailLayout(title: string, body: string, cta?: { label: string; 
   return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;background:#f1f5f9;font-family:Tahoma,Arial,sans-serif">
 <table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
-<tr><td style="background:#4f46e5;color:#fff;padding:20px 24px;font-size:20px;font-weight:bold">نُطق</td></tr>
+<tr><td style="background:#0E8478;color:#fff;padding:20px 24px;font-size:20px;font-weight:bold">نُطق</td></tr>
 <tr><td style="padding:24px;color:#0f172a;font-size:15px;line-height:1.8;text-align:right">
 <h1 style="font-size:20px;margin:0 0 12px">${title}</h1>${body}
-${cta ? `<p style="margin:24px 0 0"><a href="${cta.url}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;display:inline-block;font-weight:bold">${cta.label}</a></p>` : ''}
+${cta ? `<p style="margin:24px 0 0"><a href="${cta.url}" style="background:#0E8478;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;display:inline-block;font-weight:bold">${cta.label}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:16px 24px;color:#94a3b8;font-size:12px;text-align:right">وصلتك الرسالة دي لأنك مشترك في منصة نُطق. تقدر توقف الرسائل من إعدادات حسابك.</td></tr>
 </table></td></tr></table></body></html>`;

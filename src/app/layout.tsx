@@ -2,17 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 import MotionProvider from "@/components/motion/MotionProvider";
 import { THEME_BOOT_SCRIPT } from "@/components/theme/ThemeToggle";
+import CosmicBackground from "@/components/theme/CosmicBackground";
 
 export const metadata: Metadata = {
   title: "نُـطْـق | منصة الذكاء الاصطناعي لتأهيل وتطوير مهارات الأطفال",
   description: "المنصة الذكية المتكاملة لمساعدة الأطفال في علاج تأخر الكلام، تصحيح مخارج الحروف، عسر القراءة، وتنمية مهارات التواصل الاجتماعي.",
-  icons: {
-    icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon.ico' },
-    ],
-    apple: '/icon.svg',
-  },
 };
 
 export default function RootLayout({
@@ -33,7 +27,8 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900 selection:bg-indigo-600 selection:text-white">
+      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900 selection:bg-[#12968A] selection:text-white">
+        <CosmicBackground />
         <MotionProvider />
         {children}
       </body>

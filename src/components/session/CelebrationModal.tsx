@@ -33,7 +33,7 @@ export default function CelebrationModal({
         particleCount: 80,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ['#4f46e5', '#ec4899', '#f59e0b', '#10b981', '#38bdf8'],
+        colors: ['#12968A', '#FF7A59', '#FFC845', '#2EC4B0', '#38bdf8'],
       });
     }
   }, [isOpen]);
