@@ -1816,7 +1816,7 @@ create policy subscriptions_update on public.subscriptions for update using (use
 create policy subscriptions_delete on public.subscriptions for delete using (public.is_admin());
 
 -- platform_settings: الإعدادات العامة مقروءة للكل، والتعديل للأدمن
-create policy settings_select on public.platform_settings for select using (true);
+create policy settings_select on public.platform_settings for select using (key <> 'ai_custom_instructions' or public.is_admin());
 create policy settings_admin on public.platform_settings for all using (public.is_admin()) with check (public.is_admin());
 
 -- ai_secrets: لا يوجد أي policy عن قصد ← لا يقرأه إلا السيرفر بالـ service role

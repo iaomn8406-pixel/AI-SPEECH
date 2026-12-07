@@ -203,7 +203,7 @@ export async function judgePronunciation(wav: Buffer, target: string, childName:
   if (!heard) return { heard: '', spoke: false, correct: false, score: 0, issue: 'لم يُسمع كلام', feedback: 'مسمعتش صوتك يا بطل، قرّب من المايك وقول تاني بصوت عالي.' };
   const cfg = await getAIConfig();
   if (!cfg) throw new Error('no_text_ai');
-  const out = await aiChat(cfg, [{ role: 'user', content: `${rubric}\n\nتفريغ ما قاله الطفل (قد يكون مصحَّحاً آلياً): «${heard}»` }], { temperature: 0.1, maxTokens: 300, json: true });
+  const out = await aiChat(cfg, [{ role: 'user', content: `${rubric}\n\nتفريغ ما قاله الطفل (قد يكون مصحَّحاً آلياً): «${heard}»` }], { temperature: 0.1, maxTokens: 300, json: true, knowledge: 'child' });
   const v = parseVerdict(out.content);
   return { ...v, heard: v.heard || heard, spoke: true };
 }

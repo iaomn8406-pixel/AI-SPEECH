@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin';
+import { clinicalKnowledge, type KnowledgeKind } from '@/lib/ai/knowledge';
 
 export type AIProviderType = 'gemini' | 'openai' | 'anthropic' | 'custom';
 
@@ -105,12 +106,35 @@ export async function getAIConfig(): Promise<ResolvedAIConfig | null> {
   return null;
 }
 
-/** استدعاء موحد للشات مع أي مزود */
+/** تعليمات الأدمن الإضافية (بتتخزن دقيقة عشان مانضربش القاعدة مع كل رسالة) */
+let customCache: { at: number; text: string } | null = null;
+export async function getCustomInstructions(): Promise<string> {
+  if (customCache && Date.now() - customCache.at < 60_000) return customCache.text;
+  const s = await getPlatformSettings().catch(() => ({}) as Record<string, unknown>);
+  const text = typeof s.ai_custom_instructions === 'string' ? s.ai_custom_instructions.slice(0, 8000) : '';
+  customCache = { at: Date.now(), text };
+  return text;
+}
+
+/** بيضيف المرجعية العلمية + تعليمات الأدمن لتعليمات النظام (لأي مزود) */
+export async function withKnowledge(
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  kind: KnowledgeKind
+) {
+  const addition = clinicalKnowledge(kind, await getCustomInstructions());
+  if (!addition) return messages;
+  const i = messages.findIndex((m) => m.role === 'system');
+  if (i === -1) return [{ role: 'system' as const, content: addition.trim() }, ...messages];
+  return messages.map((m, j) => (j === i ? { ...m, content: m.content + addition } : m));
+}
+
+/** استدعاء موحد للشات مع أي مزود — بيضيف المعرفة السريرية تلقائياً (knowledge: 'none' لإلغائها) */
 export async function aiChat(
   cfg: ResolvedAIConfig,
-  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-  opts: { temperature?: number; maxTokens?: number; json?: boolean } = {}
+  rawMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  opts: { temperature?: number; maxTokens?: number; json?: boolean; knowledge?: KnowledgeKind } = {}
 ): Promise<{ content: string; tokens: number }> {
+  const messages = await withKnowledge(rawMessages, opts.knowledge ?? 'core');
   const temperature = opts.temperature ?? 0.7;
   const maxTokens = opts.maxTokens ?? 1200;
 

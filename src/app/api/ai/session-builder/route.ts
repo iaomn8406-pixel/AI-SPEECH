@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!cfg) return NextResponse.json({ error: 'مفيش مفتاح ذكاء اصطناعي متفعّل على المنصة حالياً.' }, { status: 400 });
 
   try {
-    const out = await aiChat(cfg, [{ role: 'system', content: SESSION_BUILDER_PROMPT }, ...messages], { temperature: 0.6, maxTokens: cfg.provider === 'gemini' ? 60000 : 16000, json: true });
+    const out = await aiChat(cfg, [{ role: 'system', content: SESSION_BUILDER_PROMPT }, ...messages], { temperature: 0.6, maxTokens: cfg.provider === 'gemini' ? 60000 : 16000, json: true, knowledge: 'builder' });
     await logUsage(ctx, 'session_builder', { provider: cfg.provider, model: cfg.model, tokens: out.tokens });
     const raw = out.content.replace(/^```(json)?/m, '').replace(/```\s*$/m, '');
     let parsed: { reply?: string; session?: Record<string, unknown> | null } = {};

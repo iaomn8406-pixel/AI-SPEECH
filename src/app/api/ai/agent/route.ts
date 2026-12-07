@@ -38,8 +38,7 @@ export async function POST(req: NextRequest) {
     const out = await aiChat(cfg, [{ role: 'system', content: childAgentPrompt(child, topic) }, ...history, { role: 'user', content: userTurn }], {
       temperature: 0.7,
       maxTokens: 400,
-      json: true,
-    });
+      json: true, knowledge: 'child' });
     await logUsage(ctx, 'agent_turn', { provider: cfg.provider, model: cfg.model, tokens: out.tokens, childId: child?.id });
     let parsed: Record<string, unknown> = {};
     try {

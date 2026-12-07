@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 حوّله لتقرير جلسة احترافي ومنظم بالعربي (بدون ماركداون). أرجع JSON فقط:
 {"summary":"ملخص الجلسة","activities_done":["..."],"observations":["ملاحظات سريرية"],"progress":"التقدم مقارنة بالسابق","challenges":["..."],"home_tasks":["واجب للبيت واضح"],"next_session":"خطة الجلسة الجاية","parent_message":"رسالة قصيرة دافئة لولي الأمر بالعامية","suggested_goals":["هدف قابل للقياس"]}`;
   try {
-    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.3, maxTokens: 2000, json: true });
+    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.3, maxTokens: 2000, json: true, knowledge: 'clinical' });
     const report = parseModelJson(out.content);
     if (!report) throw new Error('bad_json');
     const { data: saved, error } = await ctx.supabase

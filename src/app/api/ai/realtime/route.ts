@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { featureAllowed, logUsage, requireUser } from '@/lib/api/guard';
-import { getPlatformSettings, getProviderKey } from '@/lib/ai/server-config';
+import { getCustomInstructions, getPlatformSettings, getProviderKey } from '@/lib/ai/server-config';
+import { clinicalKnowledge } from '@/lib/ai/knowledge';
 import { childRealtimePrompt, parentConsultantPrompt } from '@/lib/ai/prompts';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import type { Child, ChildGoal, SessionResult } from '@/types/models';
@@ -99,6 +100,8 @@ export async function POST(req: NextRequest) {
     instructions += AVATAR_RULES + (camera ? CAMERA_RULES : '');
     if (mode === 'parent') instructions += '\n- في المكالمة دي اسمك "سارة" واتكلمي بصيغة المؤنث، ووانتي بتسمعي مشكلة ولي الأمر استخدمي thinking و nod.';
   }
+  // نفس المرجعية العلمية اللي في الشات + تعليمات الأدمن
+  instructions += clinicalKnowledge(mode === 'parent' ? 'parent' : 'child', await getCustomInstructions());
   const tools = avatar ? [...TOOLS, EXPRESS_TOOL] : TOOLS;
 
   const pref = String(s.realtime_provider || 'auto');

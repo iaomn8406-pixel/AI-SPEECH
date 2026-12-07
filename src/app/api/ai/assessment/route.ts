@@ -51,7 +51,7 @@ ${catalog}
 كل أسبوع فيه 3-4 أنشطة يومية و1-3 جلسات من القائمة بالـ id بالظبط.`;
 
   try {
-    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.4, maxTokens: 3500, json: true });
+    const out = await aiChat(cfg, [{ role: 'user', content: prompt }], { temperature: 0.4, maxTokens: 3500, json: true, knowledge: 'clinical' });
     const plan = parseModelJson<Record<string, unknown>>(out.content);
     if (!plan || !Array.isArray(plan.weeks)) throw new Error('bad_json');
     const validIds = new Set(sessions.map((s) => s.id));
