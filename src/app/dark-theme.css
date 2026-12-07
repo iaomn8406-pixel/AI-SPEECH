@@ -649,3 +649,6 @@ html.dark body { background-color: var(--dm-page); color: var(--dm-text); }
 .dark .reading-word:hover { background-color: var(--dm-raised); }
 .dark .card-lift:hover { box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6); }
 
+
+/* زرار أبيض مكتوب عليه بلون غامق جداً (950) غالباً فوق صورة أو تدرّج: يفضل أبيض في الداكن كمان */
+.dark .bg-white[class*="text-"][class*="-950"] { background-color: #ffffff; }

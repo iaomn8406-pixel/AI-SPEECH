@@ -495,7 +495,7 @@ export default function LandingPage() {
                   <div className="flex items-center gap-3 pt-2">
                     <Link
                       href="/sessions/sess-dys-301"
-                      className="px-6 py-3 bg-white hover:bg-teal-50 text-teal-950 font-black text-xs lg:text-sm rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 inline-flex items-center gap-2"
+                      className="px-6 py-3 bg-[#ffffff] hover:bg-[#ECFAF7] text-teal-950 font-black text-xs lg:text-sm rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 inline-flex items-center gap-2"
                     >
                       <Mic className="w-4 h-4 text-emerald-600" />
                       <span>تجربة مدرب القراءة المضيء</span>
@@ -530,7 +530,7 @@ export default function LandingPage() {
                   </div>
                   <Link
                     href="/sessions/sess-dys-301"
-                    className="px-3.5 py-2 bg-white text-teal-950 font-black text-[10px] rounded-lg shadow-lg inline-flex items-center gap-1.5 active:scale-95 transition-transform"
+                    className="px-3.5 py-2 bg-[#ffffff] text-teal-950 font-black text-[10px] rounded-lg shadow-lg inline-flex items-center gap-1.5 active:scale-95 transition-transform"
                   >
                     <Mic className="w-3.5 h-3.5 text-emerald-600" />
                     <span>بدء تجربة القراءة</span>
@@ -543,7 +543,7 @@ export default function LandingPage() {
         </section>
 
         {/* 3. Specializations Grid Section */}
-        <section className="py-12 sm:py-20 bg-slate-50 border-t border-b border-gray-200/60">
+        <section className="py-12 sm:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
               <span className="text-xs sm:text-sm font-extrabold text-indigo-600 uppercase tracking-wider">
@@ -594,7 +594,7 @@ export default function LandingPage() {
         </section>
 
         {/* 4. How It Works Section */}
-        <section className="py-12 sm:py-20 bg-white">
+        <section className="py-12 sm:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
               <span className="text-xs sm:text-sm font-extrabold text-indigo-600 uppercase">
@@ -625,7 +625,7 @@ export default function LandingPage() {
         </section>
 
         {/* 5. FAQ Section */}
-        <section className="py-12 sm:py-20 bg-slate-50 border-t border-gray-200/60">
+        <section className="py-12 sm:py-20">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-10 sm:mb-12">
               <h2 className="text-2xl sm:text-3xl font-black text-gray-900">الأسئلة الشائعة</h2>
@@ -661,8 +661,8 @@ export default function LandingPage() {
         </section>
 
         {/* 6. Final CTA Banner */}
-        <section className="py-14 sm:py-16 bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 text-white text-center">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <section className="py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-6xl mx-auto rounded-3xl bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 text-white text-center px-5 py-12 sm:py-14 shadow-xl space-y-5">
             <h2 className="text-2xl sm:text-4xl font-black">جاهز لبدء أول جلسة مع طفلك؟</h2>
             <p className="text-xs sm:text-base text-indigo-100 max-w-xl mx-auto leading-relaxed">
               انضم لمئات الأسر والأخصائيين الذين يساعدون أطفالهم يومياً على التحدث بطلاقة واكتساب الثقة بالنفس.
@@ -670,7 +670,7 @@ export default function LandingPage() {
             <div className="pt-2">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 px-8 py-3.5 sm:py-4 bg-white text-indigo-700 font-black text-sm sm:text-base rounded-2xl shadow-xl hover:bg-yellow-300 hover:text-indigo-950 transition-all hover:scale-105 active:scale-95"
+                className="inline-flex items-center gap-2 px-8 py-3.5 sm:py-4 bg-[#ffffff] text-[#0C6B62] font-black text-sm sm:text-base rounded-2xl shadow-xl hover:bg-yellow-300 hover:text-indigo-950 transition-all hover:scale-105 active:scale-95"
               >
                 <span>إنشاء حساب والبدء فوراً</span>
                 <ArrowLeft className="w-5 h-5" />

@@ -9,7 +9,7 @@ interface BrandLogoProps {
 
 /**
  * شعار نُطق: أيقونة الطفلين في فقاعة الكلام + اسم المنصة بلون الهوية.
- * الأيقونة نفسها شغالة على الفاتح والداكن (جوه الفقاعة شفاف والوشوش بيضا).
+ * فيها نسخة فاتحة ونسخة غامقة للأيقونة، والوضع الداكن بيعرض الغامقة.
  */
 export default function BrandLogo({ size = 'md', showSlogan = true }: BrandLogoProps) {
   const iconSize = { sm: 'w-9 h-9', md: 'w-11 h-11 sm:w-12 sm:h-12', lg: 'w-16 h-16' }[size];
@@ -17,13 +17,23 @@ export default function BrandLogo({ size = 'md', showSlogan = true }: BrandLogoP
 
   return (
     <div className="flex items-center gap-2.5 group">
+      {/* الأيقونة الفاتحة والغامقة: كل وضع بيظهر نسخته */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/icon-128.png"
         alt=""
         width={128}
         height={128}
-        className={`${iconSize} object-contain shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3`}
+        className={`${iconSize} object-contain shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 dark:hidden`}
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/icon-dark-128.png"
+        alt=""
+        width={128}
+        height={128}
+        className={`${iconSize} object-contain shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3 hidden dark:block`}
         draggable={false}
       />
       <div className="flex flex-col justify-center">
