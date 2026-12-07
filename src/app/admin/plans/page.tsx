@@ -5,9 +5,10 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
 import type { Audience, Plan, PlanFeature, PlatformFeature, PlatformSettings } from '@/types/models';
-import { Coins, Save, Plus, Power, Star, Trash2, Loader2, CheckCircle2, Sparkles, Settings2 } from 'lucide-react';
+import { Coins, Save, Plus, Power, Star, Trash2, Loader2, CheckCircle2, Sparkles, Settings2, Crown } from 'lucide-react';
 
 export default function AdminPlansPage() {
   const [audience, setAudience] = useState<Audience>('parent');
@@ -144,12 +145,11 @@ export default function AdminPlansPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900">الباقات والأسعار والمميزات</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            الأسعار بتتحط بالدولار، والسعر بالجنيه بيتحسب تلقائياً من سعر الصرف اللي تحدده. أي تعديل بيظهر فوراً في صفحة الأسعار.
-          </p>
-        </div>
+        <AdminHero
+          icon={Crown}
+          title="الباقات والأسعار والمميزات"
+          description="الأسعار بتتحط بالدولار، والسعر بالجنيه بيتحسب تلقائياً من سعر الصرف اللي تحدده. أي تعديل بيظهر فوراً في صفحة الأسعار."
+        />
         <AdminNav />
 
         {toast && (

@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import IntegrationsPanel from '@/components/admin/IntegrationsPanel';
 import MarketplacePanel from '@/components/admin/MarketplacePanel';
 import { AppStore } from '@/lib/store/app-store';
@@ -32,6 +33,7 @@ import {
   Trash2,
   Gift,
   Coins,
+  LayoutDashboard,
 } from 'lucide-react';
 
 interface AdminUser {
@@ -218,14 +220,7 @@ export default function AdminDashboardPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-8 rounded-3xl shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 bg-amber-400/20 text-yellow-300 border border-yellow-400/30 px-3 py-1 rounded-full text-xs font-black">
-              <ShieldAlert className="w-4 h-4" />
-              لوحة الإدارة • {AppStore.getProfile()?.email}
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black">مركز التحكم في المنصة</h1>
-          </div>
+        <AdminHero icon={LayoutDashboard} title="مركز التحكم في المنصة" description="نظرة عامة على المستخدمين والاشتراكات والاستخدام، وحالة الربط بالخدمات.">
           <button
             type="button"
             onClick={load}
@@ -233,7 +228,7 @@ export default function AdminDashboardPage() {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> تحديث
           </button>
-        </div>
+        </AdminHero>
 
         <AdminNav />
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/layout/Navbar';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import SessionBuilder, { AUDIENCE_LABELS } from '@/components/admin/SessionBuilder';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
@@ -80,29 +81,21 @@ export default function AdminCurriculumPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <AdminNav />
-
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div>
-            <div className="inline-flex items-center gap-2 bg-purple-500/20 text-purple-300 border border-purple-500/30 px-3 py-1 rounded-full text-xs font-bold mb-2">
-              <Layers className="w-3.5 h-3.5" />
-              <span>إدارة المناهج والجلسات (Curriculum CMS)</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black">المحتوى التعليمي ومسارات التدريب</h1>
-            <p className="text-xs sm:text-sm text-purple-100/80 mt-1 max-w-xl">
-              تصفح التخصصات، إنشاء مسارات وجلسات جديدة يدوياً أو توليدها تلقائياً بالذكاء الاصطناعي.
-            </p>
-          </div>
-
+        <AdminHero
+          icon={Layers}
+          title="المنهج والجلسات"
+          description="تصفّح التخصصات، وابني جلسات جديدة بالشات مع الذكاء الاصطناعي، وحدد تصنيفها ومين يشوفها."
+        >
           <button
+            type="button"
             onClick={() => setShowGenModal(true)}
             className="px-5 py-3 bg-gradient-to-r from-indigo-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
           >
             <Bot className="w-4 h-4 text-yellow-300" />
             <span>بناء جلسة بالذكاء الاصطناعي</span>
           </button>
-        </div>
+        </AdminHero>
+        <AdminNav />
 
         {/* Specialization Switcher Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2">

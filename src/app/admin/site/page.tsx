@@ -6,6 +6,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { TOGGLEABLE_PAGES, pageEnabled, type PageKey } from '@/lib/site/pages';
@@ -34,15 +35,12 @@ export default function AdminSitePage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
+        <AdminHero
+          icon={LayoutTemplate}
+          title="صفحات الموقع"
+          description="الصفحة المخفية بتختفي من القوايم، ولو حد فتح رابطها هيشوف «مش متاحة حالياً». انت كأدمن بتفضل تشوفها عشان تجهزها. الصفحات الجديدة (زي الكتب) بتبدأ مخفية لحد ما تفعّلها."
+        />
         <AdminNav />
-        <div className="bg-white rounded-3xl border border-gray-200 p-5 sm:p-6 space-y-1">
-          <h1 className="text-xl font-black text-gray-900 flex items-center gap-2">
-            <LayoutTemplate className="w-5 h-5 text-indigo-600" /> صفحات الموقع
-          </h1>
-          <p className="text-sm text-gray-500">
-            الصفحة المخفية بتختفي من القوايم، ولو حد فتح رابطها هيشوف «مش متاحة حالياً». انت كأدمن بتفضل تشوفها عشان تجهزها. الصفحات الجديدة (زي الكتب) بتبدأ مخفية لحد ما تفعّلها.
-          </p>
-        </div>
         {error && <p className="text-sm font-bold text-rose-600">{error}</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {TOGGLEABLE_PAGES.map((p) => {

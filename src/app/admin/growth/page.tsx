@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import MiniChart from '@/components/admin/MiniChart';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan } from '@/types/models';
@@ -78,6 +79,7 @@ export default function AdminGrowthPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <AdminHero icon={TrendingUp} title="النمو والتحليلات" description="الإيرادات والمشتركين والاستخدام، والكوبونات والرسائل الجماعية والإحالات، وسجل كل إجراء اتعمل في لوحة الإدارة." />
         <AdminNav />
         <div className="flex gap-1 p-1 bg-white rounded-2xl border border-gray-200 overflow-x-auto">
           {(

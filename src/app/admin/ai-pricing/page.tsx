@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { PRICES, PRICES_CHECKED_AT, RECOMMENDED, SOURCES, USE_LABELS, type UseCase } from '@/lib/site/ai-pricing';
@@ -57,16 +58,12 @@ export default function AiPricingPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
+        <AdminHero
+          icon={Calculator}
+          title="أسعار الذكاء الاصطناعي"
+          description={`أسعار OpenAI و Gemini لكل استخدام في المنصة، والموديل الأرخص اللي شغله كويس في كل حاجة. الأسعار اتراجعت من الصفحات الرسمية يوم ${PRICES_CHECKED_AT} وبتتغير، فراجعها قبل أي قرار كبير.`}
+        />
         <AdminNav />
-
-        <div className="bg-gradient-to-l from-slate-900 via-indigo-900 to-violet-800 text-white rounded-3xl p-6 sm:p-8 space-y-2">
-          <h1 className="text-2xl font-black flex items-center gap-2">
-            <Calculator className="w-6 h-6" /> أسعار الذكاء الاصطناعي
-          </h1>
-          <p className="text-sm text-indigo-100 max-w-3xl">
-            أسعار OpenAI و Gemini لكل استخدام في المنصة، والموديل الأرخص اللي شغله كويس في كل حاجة. الأسعار اتراجعت من الصفحات الرسمية يوم {PRICES_CHECKED_AT} وبتتغير، فراجعها قبل أي قرار كبير.
-          </p>
-        </div>
 
         {/* الترشيحات */}
         <section className="space-y-3">

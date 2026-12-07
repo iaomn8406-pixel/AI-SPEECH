@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "./dark-theme.css";
+
+/* dark: في Tailwind بيشتغل بالكلاس اللي على <html> (مش إعداد الجهاز بس) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f8fafc;

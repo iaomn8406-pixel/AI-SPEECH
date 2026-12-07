@@ -5,6 +5,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
+import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
 import { Brain, Upload, FileText, Loader2, Trash2, RefreshCw, Search, CheckCircle2, AlertTriangle, Power, Plus } from 'lucide-react';
 
@@ -190,19 +191,19 @@ export default function KnowledgePage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
+        <AdminHero
+          icon={Brain}
+          title="مكتبة المعرفة"
+          description={
+            <>
+              <p>ارفع كتب ومراجع وملفات أو الصق كلام، والذكاء الاصطناعي هيقراها ويتعلم منها. مع كل سؤال بيدوّر في المكتبة ويجاوب من أقرب الفقرات ويذكر المصدر.</p>
+              <p className="text-xs font-bold text-indigo-200 mt-2">
+                {ready.length.toLocaleString('ar-EG')} مصدر جاهز • {totalChunks.toLocaleString('ar-EG')} فقرة متعلَّمة
+              </p>
+            </>
+          }
+        />
         <AdminNav />
-
-        <div className="bg-gradient-to-l from-violet-900 via-indigo-900 to-slate-900 text-white rounded-3xl p-6 sm:p-8 space-y-3">
-          <h1 className="text-2xl font-black flex items-center gap-2">
-            <Brain className="w-6 h-6" /> مكتبة المعرفة
-          </h1>
-          <p className="text-sm text-indigo-100 max-w-3xl leading-relaxed">
-            ارفع كتب ومراجع وملفات أو الصق كلام، والذكاء الاصطناعي هيقراها ويتعلم منها. مع كل سؤال (من ولي أمر أو أخصائي أو في بناء جلسة أو كتاب أو مكالمة) بيدوّر في المكتبة ويجاوب من أقرب الفقرات ويذكر المصدر.
-          </p>
-          <p className="text-xs font-bold text-indigo-200">
-            {ready.length.toLocaleString('ar-EG')} مصدر جاهز • {totalChunks.toLocaleString('ar-EG')} فقرة متعلَّمة
-          </p>
-        </div>
 
         {error && (
           <p className="text-sm font-bold text-rose-600 flex items-center gap-1.5">

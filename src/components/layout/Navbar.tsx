@@ -10,6 +10,7 @@ import NotificationsBell from './NotificationsBell';
 import MessagesIcon from './MessagesIcon';
 import Link from 'next/link';
 import { pageEnabled, pageKeyForHref } from '@/lib/site/pages';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -70,6 +71,7 @@ export default function Navbar() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeToggle className="hidden sm:flex" />
             {!isLoggedIn ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
@@ -214,6 +216,7 @@ export default function Navbar() {
                   حسابي واشتراكي
                 </Link>
               )}
+              <ThemeToggle withLabel className="px-4 py-3 text-gray-800" />
             </div>
 
             {!isLoggedIn && (
