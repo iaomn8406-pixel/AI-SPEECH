@@ -21,6 +21,11 @@ export async function proxy(request: NextRequest) {
   // لو Supabase مش متظبط، الواجهة نفسها هتعرض رسالة الإعداد
   if (!url || !anonKey || url.includes('your-project-id')) return NextResponse.next();
 
+  // الصفحات العامة (الرئيسية، الأخصائيين، الباقات...) مالهاش أي فحص، فمش محتاجين نستنى Supabase فيها.
+  // تجديد الجلسة بيحصل من المتصفح نفسه، والصفحات المحمية تحت لسه بتتحقق بالكامل.
+  const publicPath = request.nextUrl.pathname;
+  if (!PROTECTED.some((r) => publicPath === r.prefix || publicPath.startsWith(r.prefix + '/'))) return NextResponse.next();
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -35,10 +40,11 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // getUser() بيتحقق من التوكن مع سيرفر Supabase (مش مجرد قراءة كوكي)
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() بيتحقق من توقيع التوكن (مش مجرد قراءة كوكي): محلياً لو المشروع على مفاتيح التوقيع الجديدة
+  // (أسرع بكتير من getUser)، ولو المشروع على المفتاح القديم بيرجع يسأل سيرفر Supabase زي getUser بالظبط.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = typeof claimsData?.claims?.sub === 'string' ? claimsData.claims.sub : null;
+  const user = userId ? { id: userId } : null;
 
   const path = request.nextUrl.pathname;
   const rule = PROTECTED.find((r) => path === r.prefix || path.startsWith(r.prefix + '/'));
@@ -77,5 +83,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon|icon|images|api/ai/status|api/payments|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4)$).*)'],
+  // الـ API مش في قايمة الصفحات المحمية فوق، وكل route فيها بيتحقق من المستخدم بنفسه (requireUser)،
+  // فمرورها على الـ proxy كان بيضيف طلب شبكة من غير أي فحص. وملفات الأفاتار والفيديو مش محتاجاه.
+  matcher: ['/((?!_next/static|_next/image|favicon|icon|images|avatar|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4|json)$).*)'],
 };
