@@ -11,7 +11,7 @@ type Star = { x: number; y: number; r: number; depth: number; tw: number; sp: nu
 type Meteor = { x: number; y: number; vx: number; vy: number; len: number; life: number; max: number; w: number };
 
 const DARK_COLORS = ['255,255,255', '180,240,232', '255,214,196', '200,225,255'];
-const LIGHT_COLORS = ['18,150,138', '255,122,89', '232,168,40', '21,135,170'];
+const LIGHT_COLORS = ['12,120,110', '232,95,61', '214,150,20', '15,111,143'];
 
 export default function CosmicBackground() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -100,18 +100,19 @@ export default function CosmicBackground() {
           s.tw += dt * s.sp;
         }
         const twinkle = 0.55 + 0.45 * Math.sin(s.tw);
-        const base = dark ? [0.45, 0.7, 0.95][s.depth] : [0.32, 0.5, 0.72][s.depth];
+        const base = dark ? [0.45, 0.7, 0.95][s.depth] : [0.5, 0.72, 0.92][s.depth];
         ctx.fillStyle = `rgba(${palette[s.hue]},${(base * twinkle).toFixed(3)})`;
-        if (s.sparkle) {
-          drawSparkle(s.x, s.y, s.r * (dark ? 0.9 : 1.1));
+        const size = dark ? s.r : s.r * 1.45;
+        if (s.sparkle || (!dark && s.depth > 0 && s.hue % 2 === 0)) {
+          drawSparkle(s.x, s.y, size * (dark ? 0.9 : 1.2));
         } else {
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.arc(s.x, s.y, size, 0, Math.PI * 2);
           ctx.fill();
         }
         // هالة خفيفة للنجوم القريبة في الداكن
-        if (dark && s.depth === 2 && twinkle > 0.85) {
-          ctx.fillStyle = `rgba(${palette[s.hue]},0.08)`;
+        if (s.depth === 2 && twinkle > (dark ? 0.85 : 0.6)) {
+          ctx.fillStyle = `rgba(${palette[s.hue]},${dark ? 0.08 : 0.12})`;
           ctx.beginPath();
           ctx.arc(s.x, s.y, s.r * 4, 0, Math.PI * 2);
           ctx.fill();
@@ -139,13 +140,13 @@ export default function CosmicBackground() {
         const tx = m.x - (m.vx / mag) * m.len;
         const ty = m.y - (m.vy / mag) * m.len;
         const g = ctx.createLinearGradient(m.x, m.y, tx, ty);
-        const head = dark ? '255,255,255' : '18,150,138';
-        const tail = dark ? '46,196,176' : '255,122,89';
+        const head = dark ? '255,255,255' : '10,110,100';
+        const tail = dark ? '46,196,176' : '232,95,61';
         g.addColorStop(0, `rgba(${head},${0.95 * fade})`);
         g.addColorStop(0.3, `rgba(${tail},${0.55 * fade})`);
         g.addColorStop(1, `rgba(${tail},0)`);
         ctx.strokeStyle = g;
-        ctx.lineWidth = m.w;
+        ctx.lineWidth = dark ? m.w : m.w * 1.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(m.x, m.y);
@@ -153,7 +154,7 @@ export default function CosmicBackground() {
         ctx.stroke();
         ctx.fillStyle = `rgba(${head},${fade})`;
         ctx.beginPath();
-        ctx.arc(m.x, m.y, m.w * 1.3, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, m.w * (dark ? 1.3 : 1.9), 0, Math.PI * 2);
         ctx.fill();
       }
     };

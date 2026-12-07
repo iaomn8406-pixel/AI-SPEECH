@@ -44,7 +44,7 @@ export default function Navbar() {
   });
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-2xs">
+    <header className="sticky top-0 z-50 bg-[rgba(255,255,255,0.28)] dark:bg-[rgba(7,13,26,0.28)] backdrop-blur-md border-b border-[rgba(18,150,138,0.12)] dark:border-[rgba(255,255,255,0.06)]">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20 gap-2">
           <div className="flex items-center shrink-0 min-w-0">

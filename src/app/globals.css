@@ -380,9 +380,9 @@ html.dark { background: #070d1a; }
   pointer-events: none;
   overflow: hidden;
   background:
-    radial-gradient(1200px 700px at 85% -10%, rgba(18, 150, 138, 0.10), transparent 60%),
-    radial-gradient(900px 600px at 0% 110%, rgba(255, 122, 89, 0.08), transparent 60%),
-    linear-gradient(180deg, #f6fcfb 0%, #f3faf8 45%, #fbf6f1 100%);
+    radial-gradient(1200px 700px at 85% -10%, rgba(18, 150, 138, 0.18), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(255, 122, 89, 0.14), transparent 60%),
+    linear-gradient(180deg, #eef9f6 0%, #f1f8f6 45%, #fbf3ec 100%);
   transition: background 0.6s ease;
 }
 html.dark .cosmic-bg {
@@ -396,7 +396,7 @@ html.dark .cosmic-bg {
   position: absolute;
   border-radius: 9999px;
   filter: blur(70px);
-  opacity: 0.35;
+  opacity: 0.6;
   will-change: transform;
 }
 html.dark .cosmic-nebula { opacity: 0.45; }
