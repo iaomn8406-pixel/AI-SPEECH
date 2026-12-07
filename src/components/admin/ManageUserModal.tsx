@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, Crown, Gift, Zap, Ticket, Loader2, Trash2, Copy, Check, RefreshCw, Ban } from 'lucide-react';
+import { X, Crown, Gift, Zap, Ticket, Loader2, Trash2, Copy, Check, RefreshCw, Ban, Route } from 'lucide-react';
+import UserJourney from './UserJourney';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan, PlatformFeature, Subscription } from '@/types/models';
 
@@ -49,7 +50,7 @@ export default function ManageUserModal({
   onDone: () => void;
 }) {
   const sb = AppStore.supabase!;
-  const [tab, setTab] = useState<'plan' | 'credit' | 'offer'>('plan');
+  const [tab, setTab] = useState<'plan' | 'credit' | 'offer' | 'journey'>('plan');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [features, setFeatures] = useState<PlatformFeature[]>([]);
@@ -216,19 +217,20 @@ export default function ManageUserModal({
           </button>
         </div>
 
-        <div className="px-5 pt-3 grid grid-cols-3 gap-1 text-xs font-bold">
+        <div className="px-5 pt-3 grid grid-cols-4 gap-1 text-[11px] sm:text-xs font-bold">
           {(
             [
               ['plan', 'الاشتراك', Crown],
               ['credit', 'كريديت إضافي', Zap],
               ['offer', 'عرض خاص', Ticket],
+              ['journey', 'الرحلة', Route],
             ] as const
           ).map(([k, label, Icon]) => (
             <button
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`py-2.5 rounded-xl flex items-center justify-center gap-1.5 ${tab === k ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+              className={`py-2 sm:py-2.5 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap ${tab === k ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'}`}
             >
               <Icon className="w-4 h-4" /> {label}
             </button>
@@ -236,6 +238,7 @@ export default function ManageUserModal({
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
+          {tab === 'journey' && <UserJourney userId={user.id} />}
           {tab === 'plan' && (
             <>
               {active && (

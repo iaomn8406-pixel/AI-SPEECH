@@ -11,7 +11,9 @@ import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { bookAccess, deleteBook, listBooks, setBookPublished } from '@/lib/books';
 import type { Book } from '@/types/models';
-import { BookOpen, Loader2, Plus, Search, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { BookOpen, Loader2, Plus, Search, Pencil, Trash2, Eye, EyeOff, Library } from 'lucide-react';
+import AdminHero from '@/components/admin/AdminHero';
+import AdminNav from '@/components/admin/AdminNav';
 
 export default function BooksPage() {
   const { ready } = useStoreVersion();
@@ -47,24 +49,40 @@ export default function BooksPage() {
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
-        <div className="bg-gradient-to-l from-amber-500 via-orange-500 to-rose-500 text-white rounded-3xl p-6 sm:p-10 shadow-xl flex flex-col md:flex-row md:items-end justify-between gap-5">
-          <div className="space-y-3">
-            <span className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-xs font-black">
-              <BookOpen className="w-4 h-4" /> مكتبة نُطق
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-black leading-tight">كتب قصص مصورة تعلّم وتمتّع</h1>
-            <p className="text-sm text-amber-50 max-w-2xl">قصص بعربي سليم وصور مرسومة لكل صفحة، معمولة عشان تساعد طفلك في النطق والقراءة والمهارات.</p>
+        {isAdmin ? (
+          <>
+            {/* الأدمن بيفتح الكتب من لوحة الإدارة: نفس البانر والتابات بتاعة باقي الأقسام */}
+            <AdminHero icon={Library} title="الكتب" description="كتب القصص المصورة على المنصة: ألّف كتاب بالذكاء الاصطناعي، وعدّل أو انشر أو اخفي أي كتاب.">
+              <button
+                type="button"
+                onClick={startNew}
+                className="shrink-0 px-5 py-3 rounded-xl bg-[#ffffff] text-[#0C6B62] text-sm font-black flex items-center justify-center gap-2 shadow active:scale-95 transition-transform"
+              >
+                <Plus className="w-4 h-4" /> ألّف كتاب جديد
+              </button>
+            </AdminHero>
+            <AdminNav />
+          </>
+        ) : (
+          <div className="relative overflow-hidden bg-gradient-to-l from-indigo-700 via-purple-700 to-pink-600 text-white rounded-3xl p-6 sm:p-10 shadow-xl flex flex-col md:flex-row md:items-end justify-between gap-5">
+            <div className="space-y-3 min-w-0">
+              <span className="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-black">
+                <BookOpen className="w-4 h-4" /> مكتبة نُطق
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-black leading-tight">كتب قصص مصورة تعلّم وتمتّع</h1>
+              <p className="text-sm text-white/85 max-w-2xl">قصص بعربي سليم وصور مرسومة لكل صفحة، معمولة عشان تساعد طفلك في النطق والقراءة والمهارات.</p>
+            </div>
+            {me && access.canCreate && (
+              <button
+                type="button"
+                onClick={startNew}
+                className="shrink-0 px-5 py-3 rounded-xl bg-[#ffffff] text-[#0C6B62] text-sm font-black flex items-center justify-center gap-2 shadow active:scale-95 transition-transform"
+              >
+                <Plus className="w-4 h-4" /> ألّف كتاب جديد
+              </button>
+            )}
           </div>
-          {me && access.canCreate && (
-            <button
-              type="button"
-              onClick={startNew}
-              className="shrink-0 px-5 py-3 rounded-xl bg-white text-orange-700 text-sm font-black flex items-center justify-center gap-2 shadow active:scale-95 transition-transform"
-            >
-              <Plus className="w-4 h-4" /> ألّف كتاب جديد
-            </button>
-          )}
-        </div>
+        )}
 
         <div className="relative sm:w-80">
           <Search className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2" />
@@ -72,7 +90,7 @@ export default function BooksPage() {
         </div>
 
         {books === null ? (
-          <Loader2 className="w-7 h-7 animate-spin text-orange-600 mx-auto" />
+          <Loader2 className="w-7 h-7 animate-spin text-indigo-600 mx-auto" />
         ) : (
           <>
             {mine.length > 0 && (

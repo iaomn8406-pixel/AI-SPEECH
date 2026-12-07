@@ -13,6 +13,47 @@ import { Calculator, Award, ExternalLink, AlertTriangle, CheckCircle2 } from 'lu
 
 const USES: UseCase[] = ['chat', 'realtime', 'transcribe', 'tts', 'image'];
 
+/** كل استخدام: بيتعمل فيه إيه في المنصة، وبيتحاسب إزاي، والتكلفة الفعلية بتتحسب على إيه */
+const TAB_INFO: Record<UseCase, { title: string; what: string; unit: string; per: string }> = {
+  chat: {
+    title: 'الشات والكتابة',
+    what: 'المستشار الذكي لولي الأمر، بناء الجلسات والكتب، التقييم، وتقارير الأخصائي.',
+    unit: 'لكل مليون توكن: سعر للنص اللي بيدخل (السؤال) وسعر للنص اللي بيخرج (الرد). المليون توكن ≈ 600 ألف كلمة عربي.',
+    per: 'لكل 1000 رسالة',
+  },
+  realtime: {
+    title: 'المكالمة اللحظية',
+    what: 'مكالمة الصوت المباشرة مع سارة (الطفل أو ولي الأمر).',
+    unit: 'بالدقيقة (صوت داخل من المستخدم + صوت خارج من سارة).',
+    per: 'للدقيقة',
+  },
+  transcribe: {
+    title: 'تحويل الصوت لنص',
+    what: 'سماع نطق الطفل في الجلسات وتصحيحه، والإملاء الصوتي.',
+    unit: 'بالدقيقة من صوت الطفل.',
+    per: 'للدقيقة',
+  },
+  tts: {
+    title: 'صوت سارة',
+    what: 'نطق كلام سارة في الجلسات والكتب والتقييم (تحويل النص لصوت).',
+    unit: 'بالدقيقة من الصوت اللي بيطلع.',
+    per: 'للدقيقة',
+  },
+  image: {
+    title: 'رسم الصور',
+    what: 'صور أنشطة الجلسات وصفحات الكتب والصور التوضيحية في المكالمة.',
+    unit: 'بالصورة الواحدة (مقاس 1K).',
+    per: 'للصورة',
+  },
+};
+
+/** التكلفة الفعلية: رسالة شات ≈ 1500 توكن داخل + 400 خارج، والباقي بالدقيقة أو الصورة */
+function practicalCost(p: (typeof PRICES)[number]): number | null {
+  if (p.use === 'chat') return p.input != null && p.output != null ? ((p.input * 1500 + p.output * 400) / 1_000_000) * 1000 : null;
+  if (p.use === 'image') return p.perImage ?? null;
+  return p.perMinute ?? null;
+}
+
 /** الأدمن: أسعار كل مزود في كل استخدام + الموديل المرشح + حاسبة تكلفة شهرية */
 export default function AiPricingPage() {
   useStoreVersion();
@@ -39,6 +80,12 @@ export default function AiPricingPage() {
 
   const fmt = (usd: number) => `$${usd < 1 ? usd.toFixed(3) : usd.toFixed(2)}`;
   const egp = (usd: number) => `${Math.round(usd * rate).toLocaleString('ar-EG')} ج.م`;
+  const fmtUsd = (usd: number) => `$${usd < 0.1 ? usd.toFixed(4) : usd < 1 ? usd.toFixed(3) : usd.toFixed(2)}`;
+  // المبالغ الصغيرة (قروش) بنعرضها بكسور عشان ماتطلعش صفر
+  const egpPrecise = (usd: number) => {
+    const v = usd * rate;
+    return `${v < 10 ? v.toLocaleString('ar-EG', { maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('ar-EG')} ج.م`;
+  };
   const field = (key: keyof typeof usage, label: string) => (
     <label className="space-y-1">
       <span className="block text-xs font-bold text-gray-600">{label}</span>
@@ -99,38 +146,78 @@ export default function AiPricingPage() {
                 onClick={() => setTab(u)}
                 className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${tab === u ? 'bg-slate-900 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
               >
-                {USE_LABELS[u].split(' (')[0]}
+                {TAB_INFO[u].title}
               </button>
             ))}
           </div>
+          {/* الاستخدام ده بيتعمل فيه إيه وبيتحاسب إزاي */}
+          <div className="p-4 sm:p-5 bg-slate-50 border-b space-y-1.5">
+            <p className="text-sm font-black text-gray-900">{USE_LABELS[tab]}</p>
+            <p className="text-xs text-gray-600 leading-relaxed">{TAB_INFO[tab].what}</p>
+            <p className="text-xs font-bold text-indigo-700">طريقة الحساب: {TAB_INFO[tab].unit}</p>
+          </div>
+          <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 text-[11px] font-black text-gray-500 border-b">
+            <span className="col-span-3">الموديل</span>
+            <span className="col-span-3">السعر الرسمي</span>
+            <span className="col-span-3">التكلفة الفعلية التقريبية</span>
+            <span className="col-span-3">ملاحظة</span>
+          </div>
           <ul className="divide-y">
-            {PRICES.filter((p) => p.use === tab).map((p) => (
-              <li key={p.model} className="p-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                <div className="sm:w-64 shrink-0 min-w-0">
-                  <p className="font-black text-sm text-gray-900 break-all" dir="ltr">
-                    {p.model}
-                  </p>
-                  <p className="text-[11px] font-bold text-gray-400">{p.provider}</p>
-                </div>
-                <p className="flex-1 text-sm font-bold text-indigo-700">{p.price}</p>
-                <div className="sm:w-56 shrink-0 space-y-1">
-                  {p.verified ? (
-                    <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> من الصفحة الرسمية
-                    </span>
-                  ) : (
-                    <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5" /> محتاج تأكيد
-                    </span>
-                  )}
-                  {p.note && <p className="text-[11px] text-gray-500">{p.note}</p>}
-                </div>
-              </li>
-            ))}
+            {PRICES.filter((p) => p.use === tab).map((p) => {
+              const usd = practicalCost(p);
+              return (
+                <li key={p.model} className="p-4 sm:px-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 md:items-center">
+                  <div className="md:col-span-3 min-w-0 flex items-center gap-2">
+                    <div className="min-w-0">
+                      <p className="font-black text-sm text-gray-900 break-all" dir="ltr">
+                        {p.model}
+                      </p>
+                      <p className="text-[11px] font-bold text-gray-400">
+                        {p.provider}
+                        {RECOMMENDED[tab].model === p.model && <span className="text-amber-600"> • ⭐ الموصى به</span>}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="md:col-span-3">
+                    <span className="md:hidden text-[10px] font-bold text-gray-400 block">السعر الرسمي</span>
+                    <p className="text-xs font-bold text-gray-700 leading-relaxed">
+                      {p.use === 'chat' && p.input != null && p.output != null ? (
+                        <>
+                          <span dir="ltr">${p.input}</span> للسؤال • <span dir="ltr">${p.output}</span> للرد
+                          <span className="block text-[10px] text-gray-400">لكل مليون توكن</span>
+                        </>
+                      ) : (
+                        p.price
+                      )}
+                    </p>
+                  </div>
+                  <div className="md:col-span-3">
+                    <span className="md:hidden text-[10px] font-bold text-gray-400 block">التكلفة الفعلية التقريبية</span>
+                    {usd !== null ? (
+                      <p className="text-sm font-black text-indigo-700">
+                        {fmtUsd(usd)} <span className="text-xs font-bold text-gray-500">{TAB_INFO[tab].per}</span>
+                        <span className="block text-[11px] font-bold text-gray-500">≈ {egpPrecise(usd)}</span>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-gray-400">—</p>
+                    )}
+                  </div>
+                  <div className="md:col-span-3 space-y-1">
+                    {p.verified ? (
+                      <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> من الصفحة الرسمية
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" /> محتاج تأكيد
+                      </span>
+                    )}
+                    {p.note && <p className="text-[11px] text-gray-500">{p.note}</p>}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-          <p className="px-4 py-3 text-[11px] text-gray-500 border-t bg-slate-50">
-            الشات بالسعر لكل مليون توكن (المليون ≈ 600 ألف كلمة عربي تقريباً). المكالمات بالدقيقة، والصور بالصورة الواحدة.
-          </p>
         </section>
 
         {/* الحاسبة */}

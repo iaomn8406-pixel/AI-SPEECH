@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import MotionProvider from "@/components/motion/MotionProvider";
 import { THEME_BOOT_SCRIPT } from "@/components/theme/ThemeToggle";
 import CosmicBackground from "@/components/theme/CosmicBackground";
+import VisitTracker from "@/components/analytics/VisitTracker";
+import IssueReporter from "@/components/issues/IssueReporter";
+import PageGuide from "@/components/guides/PageGuide";
 
 export const metadata: Metadata = {
   title: "نُـطْـق | منصة الذكاء الاصطناعي لتأهيل وتطوير مهارات الأطفال",
@@ -31,6 +35,12 @@ export default function RootLayout({
         <CosmicBackground />
         <MotionProvider />
         {children}
+        {/* بتعتمد على مسار الصفحة: بتتحمل بعد الصفحة من غير ما تأخرها */}
+        <Suspense fallback={null}>
+          <VisitTracker />
+          <IssueReporter />
+          <PageGuide />
+        </Suspense>
       </body>
     </html>
   );

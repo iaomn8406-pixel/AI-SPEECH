@@ -43,7 +43,7 @@ export const PRICES: PriceRow[] = [
   { provider: 'OpenAI', model: 'gpt-5.4-mini', use: 'chat', price: '$0.75 / $4.50', input: 0.75, output: 4.5, verified: true },
   { provider: 'OpenAI', model: 'gpt-6.1-terra', use: 'chat', price: '$1.00 / $5.00', input: 1, output: 5, verified: true },
   { provider: 'Gemini', model: 'gemini-3.5-flash-lite', use: 'chat', price: '$0.30 / $2.50', input: 0.3, output: 2.5, verified: true },
-  { provider: 'Gemini', model: 'gemini-3.8-flash', use: 'chat', price: '$0.75 / $3.75 لحد 31 ديسمبر، بعدها $1.50 / $7.50', input: 1.5, output: 7.5, verified: true, note: 'السعر هيتضاعف من 1 يناير 2027' },
+  { provider: 'Gemini', model: 'gemini-3.8-flash', use: 'chat', price: '$0.75 / $3.75 لحد 31 ديسمبر، بعدها $1.50 / $7.50', input: 1.5, output: 7.5, verified: true, note: 'السعر هنا بعد 1 يناير 2027. لحد 31 ديسمبر 2026 بنصه: $0.75 للسؤال و$3.75 للرد' },
   { provider: 'Gemini', model: 'gemini-4-hydrogen', use: 'chat', price: '$1.50 / $7.50', input: 1.5, output: 7.5, verified: true },
 
   // ---------------- المكالمة اللحظية

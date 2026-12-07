@@ -359,6 +359,151 @@ begin
 end $$;
 revoke all on function public.match_knowledge(extensions.vector, text, int) from public, anon, authenticated;
 
+-- =========================================================================
+-- التحليلات: الزيارات ومصدرها + رحلة العميل + المشاكل
+-- =========================================================================
+-- كل زيارة صفحة (بتتسجل من السيرفر بالـ service role بس). visitor_id رقم عشوائي في متصفح الزائر،
+-- وبعد ما يسجل بيتربط بحسابه فنقدر نعرف هو جه منين أول مرة.
+create table if not exists public.page_views (
+  id bigserial primary key,
+  visitor_id text not null check (length(visitor_id) between 8 and 64),
+  session_id text check (length(session_id) <= 64),
+  user_id uuid references public.profiles(id) on delete set null,
+  path text not null check (length(path) <= 300),
+  source text not null default 'direct' check (length(source) <= 120),
+  medium text check (length(medium) <= 60),
+  campaign text check (length(campaign) <= 120),
+  referrer_host text check (length(referrer_host) <= 200),
+  device text check (device in ('mobile', 'tablet', 'desktop')),
+  browser text check (length(browser) <= 40),
+  os text check (length(os) <= 40),
+  country text check (length(country) <= 8),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_page_views_time on public.page_views(created_at desc);
+create index if not exists idx_page_views_visitor on public.page_views(visitor_id, created_at);
+create index if not exists idx_page_views_user on public.page_views(user_id, created_at);
+
+-- المشاكل: أخطاء بتحصل عند العميل (تلقائي) أو مشاكل بيبلّغ عنها بنفسه
+create table if not exists public.issues (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete set null,
+  kind text not null default 'error' check (kind in ('error', 'api', 'report')),
+  title text not null check (length(title) between 1 and 300),
+  message text check (length(message) <= 4000),
+  details jsonb not null default '{}',
+  page text check (length(page) <= 300),
+  fingerprint text not null check (length(fingerprint) <= 200),
+  occurrences int not null default 1,
+  status text not null default 'new' check (status in ('new', 'investigating', 'resolved', 'ignored')),
+  admin_note text check (length(admin_note) <= 2000),
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+create index if not exists idx_issues_status on public.issues(status, last_seen_at desc);
+create index if not exists idx_issues_fp on public.issues(fingerprint, user_id);
+
+-- إحصائيات الزيارات (الأدمن بس)
+create or replace function public.admin_traffic(p_days int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_from timestamptz := now() - make_interval(days => greatest(1, least(p_days, 365)));
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return jsonb_build_object(
+    'totals', (select jsonb_build_object('views', count(*), 'visitors', count(distinct visitor_id), 'sessions', count(distinct session_id))
+                 from public.page_views where created_at >= v_from),
+    'daily', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'views', v, 'visitors', u) order by d) from (
+                 select date_trunc('day', created_at)::date d, count(*) v, count(distinct visitor_id) u
+                   from public.page_views where created_at >= v_from group by 1) x), '[]'),
+    -- مصدر الزائر = مصدر أول زيارة ليه
+    'sources', coalesce((select jsonb_agg(jsonb_build_object('source', source, 'visitors', n) order by n desc) from (
+                 select source, count(*) n from (
+                   select distinct on (visitor_id) visitor_id, source from public.page_views
+                    where created_at >= v_from order by visitor_id, created_at) f
+                  group by source order by n desc limit 12) x), '[]'),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'views', n) order by n desc) from (
+                 select path, count(*) n from public.page_views where created_at >= v_from group by path order by n desc limit 12) x), '[]'),
+    'devices', coalesce((select jsonb_agg(jsonb_build_object('device', coalesce(device, 'unknown'), 'visitors', n) order by n desc) from (
+                 select device, count(distinct visitor_id) n from public.page_views where created_at >= v_from group by device) x), '[]'),
+    'countries', coalesce((select jsonb_agg(jsonb_build_object('country', coalesce(country, '??'), 'visitors', n) order by n desc) from (
+                 select country, count(distinct visitor_id) n from public.page_views where created_at >= v_from group by country order by n desc limit 8) x), '[]'),
+    'browsers', coalesce((select jsonb_agg(jsonb_build_object('browser', coalesce(browser, '?'), 'os', coalesce(os, '?'), 'visitors', n) order by n desc) from (
+                 select browser, os, count(distinct visitor_id) n from public.page_views where created_at >= v_from group by browser, os order by n desc limit 8) x), '[]')
+  );
+end;
+$$;
+
+-- رحلة العميل (Funnel) لكل نوع حساب في الفترة
+create or replace function public.admin_funnel(p_days int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_from timestamptz := now() - make_interval(days => greatest(1, least(p_days, 365)));
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return jsonb_build_object(
+    'visitors', (select count(distinct visitor_id) from public.page_views where created_at >= v_from),
+    'parent', (
+      with u as (select id from public.profiles where role = 'parent' and created_at >= v_from)
+      select jsonb_build_array(
+        jsonb_build_object('step', 'سجّل حساب', 'n', (select count(*) from u)),
+        jsonb_build_object('step', 'أضاف طفل', 'n', (select count(distinct c.parent_id) from public.children c join u on u.id = c.parent_id)),
+        jsonb_build_object('step', 'عمل تحديد المستوى', 'n', (select count(distinct c.parent_id) from public.child_plans p join public.children c on c.id = p.child_id join u on u.id = c.parent_id)),
+        jsonb_build_object('step', 'خلّص أول جلسة', 'n', (select count(distinct c.parent_id) from public.session_results r join public.children c on c.id = r.child_id join u on u.id = c.parent_id)),
+        jsonb_build_object('step', 'استخدم المستشار الذكي', 'n', (select count(distinct m.parent_id) from public.consultation_messages m join u on u.id = m.parent_id)),
+        jsonb_build_object('step', 'طلب اشتراك', 'n', (select count(distinct s.user_id) from public.subscriptions s join u on u.id = s.user_id)),
+        jsonb_build_object('step', 'اشتراك مفعّل', 'n', (select count(distinct s.user_id) from public.subscriptions s join u on u.id = s.user_id where s.status = 'active'))
+      )
+    ),
+    'specialist', (
+      with u as (select id from public.profiles where role = 'specialist' and created_at >= v_from)
+      select jsonb_build_array(
+        jsonb_build_object('step', 'سجّل حساب', 'n', (select count(*) from u)),
+        jsonb_build_object('step', 'كمّل ملفه (التخصص)', 'n', (select count(*) from public.profiles p join u on u.id = p.id where coalesce(p.specialization, '') <> '')),
+        jsonb_build_object('step', 'حدد مواعيده', 'n', (select count(distinct a.specialist_id) from public.specialist_availability a join u on u.id = a.specialist_id)),
+        jsonb_build_object('step', 'جاله أول حجز', 'n', (select count(distinct b.specialist_id) from public.bookings b join u on u.id = b.specialist_id)),
+        jsonb_build_object('step', 'طلب اشتراك', 'n', (select count(distinct s.user_id) from public.subscriptions s join u on u.id = s.user_id)),
+        jsonb_build_object('step', 'اشتراك مفعّل', 'n', (select count(distinct s.user_id) from public.subscriptions s join u on u.id = s.user_id where s.status = 'active'))
+      )
+    )
+  );
+end;
+$$;
+
+-- خط سير مستخدم واحد من أول زيارة لحد آخر حاجة عملها
+create or replace function public.admin_user_journey(p_user uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_visitors text[];
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  select array_agg(distinct visitor_id) into v_visitors from public.page_views where user_id = p_user;
+  return jsonb_build_object(
+    'first_visit', (select jsonb_build_object('at', created_at, 'source', source, 'campaign', campaign, 'path', path, 'device', device)
+                      from public.page_views where visitor_id = any(coalesce(v_visitors, '{}')) order by created_at limit 1),
+    'visits', (select count(*) from public.page_views where visitor_id = any(coalesce(v_visitors, '{}'))),
+    'events', coalesce((select jsonb_agg(e order by (e->>'at')) from (
+        select jsonb_build_object('at', created_at, 'type', 'signup', 'text', 'سجّل حساب') e from public.profiles where id = p_user
+        union all
+        select jsonb_build_object('at', created_at, 'type', 'child', 'text', 'أضاف طفل: ' || name) from public.children where parent_id = p_user
+        union all
+        select jsonb_build_object('at', p.created_at, 'type', 'placement', 'text', 'تحديد مستوى ' || c.name) from public.child_plans p join public.children c on c.id = p.child_id where c.parent_id = p_user
+        union all
+        select jsonb_build_object('at', min(r.completed_at), 'type', 'session', 'text', 'أول جلسة (إجمالي ' || count(*) || ' جلسة)') from public.session_results r join public.children c on c.id = r.child_id where c.parent_id = p_user having count(*) > 0
+        union all
+        select jsonb_build_object('at', min(created_at), 'type', 'consult', 'text', 'استخدم المستشار الذكي (' || count(*) || ' رسالة)') from public.consultation_messages where parent_id = p_user and sender = 'user' having count(*) > 0
+        union all
+        select jsonb_build_object('at', created_at, 'type', 'subscription', 'text', 'اشتراك ' || plan_id || ' — ' || status) from public.subscriptions where user_id = p_user
+        union all
+        select jsonb_build_object('at', created_at, 'type', 'booking', 'text', 'حجز جلسة مع أخصائي (' || status || ')') from public.bookings where parent_id = p_user
+        union all
+        select jsonb_build_object('at', created_at, 'type', 'issue', 'text', 'مشكلة: ' || title) from public.issues where user_id = p_user
+      ) x), '[]')
+  );
+end;
+$$;
+
 -- الكتب المصورة (الأدمن من غير حدود، والأخصائي وولي الأمر بحدود الباقة)
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
@@ -1699,6 +1844,8 @@ alter table public.books enable row level security;
 alter table public.knowledge_docs enable row level security;
 alter table public.knowledge_chunks enable row level security;
 alter table public.user_bonuses enable row level security;
+alter table public.page_views enable row level security;
+alter table public.issues enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -1845,6 +1992,10 @@ create policy knowledge_chunks_admin on public.knowledge_chunks for all using (p
 -- الكريديت الإضافي: صاحبه بيشوفه بس، والأدمن هو اللي بيضيف ويمسح
 create policy user_bonuses_select on public.user_bonuses for select using (user_id = auth.uid() or public.is_admin());
 create policy user_bonuses_admin on public.user_bonuses for all using (public.is_admin()) with check (public.is_admin());
+
+-- الزيارات والمشاكل: الأدمن بس يقرا ويعدّل (التسجيل نفسه من السيرفر بالـ service role)
+create policy page_views_admin on public.page_views for select using (public.is_admin());
+create policy issues_admin on public.issues for all using (public.is_admin()) with check (public.is_admin());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -2034,6 +2185,12 @@ revoke execute on function public.admin_analytics(int) from public, anon;
 grant execute on function public.admin_analytics(int) to authenticated;
 revoke execute on function public.admin_stats() from public, anon;
 revoke execute on function public.admin_list_users() from public, anon;
+revoke execute on function public.admin_traffic(int) from public, anon;
+revoke execute on function public.admin_funnel(int) from public, anon;
+revoke execute on function public.admin_user_journey(uuid) from public, anon;
+grant execute on function public.admin_traffic(int) to authenticated;
+grant execute on function public.admin_funnel(int) to authenticated;
+grant execute on function public.admin_user_journey(uuid) to authenticated;
 grant execute on function public.admin_stats() to authenticated;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.list_specialists() to anon, authenticated;

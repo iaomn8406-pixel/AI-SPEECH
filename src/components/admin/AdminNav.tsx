@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator, Brain } from 'lucide-react';
+import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator, Brain, Bug } from 'lucide-react';
 
 const LINKS = [
   { href: '/admin', label: 'نظرة عامة والمستخدمين', icon: LayoutDashboard },
@@ -15,6 +15,7 @@ const LINKS = [
   { href: '/books', label: 'الكتب', icon: Library },
   { href: '/admin/site', label: 'صفحات الموقع', icon: LayoutTemplate },
   { href: '/admin/ai-pricing', label: 'أسعار الـ AI', icon: Calculator },
+  { href: '/admin/issues', label: 'المشاكل', icon: Bug },
 ];
 
 export default function AdminNav() {

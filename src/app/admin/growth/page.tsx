@@ -9,9 +9,10 @@ import AdminHero from '@/components/admin/AdminHero';
 import MiniChart from '@/components/admin/MiniChart';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan } from '@/types/models';
-import { TrendingUp, Ticket, Megaphone, History, Settings2, Loader2, Plus, Trash2, Power, Send, Coins, Users, Percent, Gift, CheckCircle2 } from 'lucide-react';
+import { TrendingUp, Ticket, Megaphone, History, Settings2, Loader2, Plus, Trash2, Power, Send, Coins, Users, Percent, Gift, CheckCircle2, Globe } from 'lucide-react';
+import TrafficTab from '@/components/admin/TrafficTab';
 
-type Tab = 'analytics' | 'coupons' | 'broadcast' | 'audit' | 'settings';
+type Tab = 'analytics' | 'traffic' | 'coupons' | 'broadcast' | 'audit' | 'settings';
 
 interface Analytics {
   daily: Array<{ day: string; users: number; sessions: number; ai: number; revenue: number }>;
@@ -85,6 +86,7 @@ export default function AdminGrowthPage() {
           {(
             [
               ['analytics', 'التحليلات', TrendingUp],
+              ['traffic', 'الزيارات ورحلة العميل', Globe],
               ['coupons', 'الكوبونات', Ticket],
               ['broadcast', 'رسالة جماعية', Megaphone],
               ['audit', 'سجل الإجراءات', History],
@@ -102,6 +104,7 @@ export default function AdminGrowthPage() {
           ))}
         </div>
         {tab === 'analytics' && <AnalyticsTab />}
+        {tab === 'traffic' && <TrafficTab />}
         {tab === 'coupons' && <CouponsTab />}
         {tab === 'broadcast' && <BroadcastTab />}
         {tab === 'audit' && <AuditTab />}
