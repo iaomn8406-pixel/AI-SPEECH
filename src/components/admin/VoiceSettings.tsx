@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AudioLines, Play, Square, Save, CheckCircle2, Loader2, Ear, ImageIcon, Link2, KeyRound, Eye, EyeOff } from 'lucide-react';
 import { resetVoiceCache, speak, stopSpeaking } from '@/lib/voice/tts';
+import ModelPicker from './ModelPicker';
 
 type VProvider = 'browser' | 'gemini' | 'openai' | 'elevenlabs';
 
@@ -327,11 +328,14 @@ export default function VoiceSettings() {
           </span>
           <select value={imageProvider} onChange={(e) => setImageProvider(e.target.value as typeof imageProvider)} className={select}>
             <option value="auto">تلقائي</option>
-            <option value="gemini">Gemini (gemini-2.5-flash-image)</option>
-            <option value="openai">OpenAI (gpt-image-1)</option>
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
             <option value="none">إيقاف الصور</option>
           </select>
-          <input value={imageModel} onChange={(e) => setImageModel(e.target.value)} dir="ltr" placeholder="اسم موديل مخصص (اختياري)" className={select} />
+          {(imageProvider === 'gemini' || imageProvider === 'openai') && (
+            <ModelPicker provider={imageProvider} kind="image" value={imageModel} onChange={setImageModel} />
+          )}
+          {imageProvider === 'auto' && <p className="text-[11px] text-gray-500">تلقائي = الموديل المرشح عند أول مزود ليه مفتاح. اختار مزود عشان تحدد الموديل بنفسك.</p>}
         </div>
       </div>
 
@@ -356,9 +360,9 @@ export default function VoiceSettings() {
             <input type="number" min={1} max={30} value={rt.realtime_max_minutes} onChange={(e) => setRt({ ...rt, realtime_max_minutes: Number(e.target.value) })} className={select} />
           </label>
           <span className="text-[11px] text-gray-500 self-end">الدقايق اليومية لكل باقة بتتحدد من صفحة الباقات (ميزة «المكالمة اللحظية»).</span>
-          <label className="space-y-1">
+          <label className="space-y-1 md:col-span-2">
             <span className="text-xs font-bold text-gray-700">موديل Gemini Live</span>
-            <input dir="ltr" value={rt.realtime_model_gemini} onChange={(e) => setRt({ ...rt, realtime_model_gemini: e.target.value })} className={select} />
+            <ModelPicker provider="gemini" kind="realtime" value={rt.realtime_model_gemini} onChange={(v) => setRt({ ...rt, realtime_model_gemini: v })} />
           </label>
           <label className="space-y-1">
             <span className="text-xs font-bold text-gray-700">صوت Gemini Live</span>
@@ -370,10 +374,9 @@ export default function VoiceSettings() {
               ))}
             </select>
           </label>
-          <span />
-          <label className="space-y-1">
+          <label className="space-y-1 md:col-span-2">
             <span className="text-xs font-bold text-gray-700">موديل OpenAI Realtime</span>
-            <input dir="ltr" value={rt.realtime_model_openai} onChange={(e) => setRt({ ...rt, realtime_model_openai: e.target.value })} className={select} />
+            <ModelPicker provider="openai" kind="realtime" value={rt.realtime_model_openai} onChange={(v) => setRt({ ...rt, realtime_model_openai: v })} />
           </label>
           <label className="space-y-1">
             <span className="text-xs font-bold text-gray-700">صوت OpenAI Realtime</span>

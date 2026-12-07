@@ -257,7 +257,9 @@ export async function generateImage(prompt: string, ownerId: string): Promise<st
     if (!key) continue;
     try {
       if (p === 'gemini') {
-        const model = String(s.image_model || '') || 'gemini-2.5-flash-image';
+        const custom = String(s.image_model || '');
+        // موديل الصور المحفوظ ممكن يكون لمزود تاني (في الوضع التلقائي) فبنستخدمه بس لو يخص Gemini
+        const model = /^(gemini|imagen)/.test(custom) ? custom : 'gemini-2.5-flash-image';
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key.apiKey },
@@ -268,7 +270,8 @@ export async function generateImage(prompt: string, ownerId: string): Promise<st
         const b64 = data?.candidates?.[0]?.content?.parts?.find((x: { inlineData?: { data: string } }) => x.inlineData)?.inlineData?.data;
         if (b64) png = Buffer.from(b64, 'base64');
       } else {
-        const model = String(s.image_model || '') || 'gpt-image-1';
+        const custom = String(s.image_model || '');
+        const model = /^(gpt-image|dall-e)/.test(custom) ? custom : 'gpt-image-2';
         const res = await fetch('https://api.openai.com/v1/images/generations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key.apiKey}` },

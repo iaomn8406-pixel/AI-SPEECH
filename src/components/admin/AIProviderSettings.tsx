@@ -20,6 +20,8 @@ import {
   Zap
 } from 'lucide-react';
 import { AIProviderConfig, AIModelInfo, TaskModelMapping } from '@/types/models';
+import ModelPicker from './ModelPicker';
+import { MODEL_PRESETS } from '@/lib/ai/model-presets';
 import { MODEL_RECOMMENDATIONS } from '@/lib/ai/providers/recommendations';
 import { AppStore } from '@/lib/store/app-store';
 import VoiceSettings from './VoiceSettings';
@@ -73,6 +75,14 @@ export default function AIProviderSettings() {
     } catch {
       // ignore
     }
+  };
+
+  // لما تغيّر المزود، الموديل يتغير للمرشح عنده بدل ما يفضل موديل مزود تاني
+  const pickProvider = (prov: typeof selectedProvider) => {
+    setSelectedProvider(prov);
+    if (prov === 'custom') return;
+    const prefix: Record<string, RegExp> = { gemini: /^gemini/, openai: /^(gpt|o\d|chatgpt)/, anthropic: /^claude/ };
+    setMainModel((m) => (prefix[prov].test(m) ? m : MODEL_PRESETS[prov].chat?.[0]?.id || m));
   };
 
   const fetchModelsAndProviders = async () => {
@@ -194,7 +204,7 @@ export default function AIProviderSettings() {
             return (
               <button
                 key={prov}
-                onClick={() => setSelectedProvider(prov)}
+                onClick={() => pickProvider(prov)}
                 className={`p-4 rounded-2xl border-2 text-right transition-all cursor-pointer ${
                   isSelected
                     ? 'border-indigo-600 bg-indigo-50/50 shadow-md ring-2 ring-indigo-200'
@@ -291,15 +301,8 @@ export default function AIProviderSettings() {
         <div className="space-y-4 max-w-2xl">
           {selectedProvider !== 'custom' && (
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">الموديل الأساسي للمنصة (Model ID):</label>
-              <input
-                type="text"
-                dir="ltr"
-                value={mainModel}
-                onChange={(e) => setMainModel(e.target.value)}
-                placeholder={selectedProvider === 'gemini' ? 'gemini-2.5-flash' : selectedProvider === 'openai' ? 'gpt-4o-mini' : 'claude-haiku-5-5'}
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-900 focus:outline-hidden focus:border-indigo-500"
-              />
+              <label className="block text-xs font-bold text-gray-700 mb-1">الموديل الأساسي للمنصة:</label>
+              <ModelPicker provider={selectedProvider as 'gemini' | 'openai' | 'anthropic'} kind="chat" value={mainModel} onChange={setMainModel} />
             </div>
           )}
           {selectedProvider === 'custom' && (
@@ -321,13 +324,7 @@ export default function AIProviderSettings() {
                 <label className="block text-xs font-bold text-gray-700 mb-1">
                   اسم الموديل (Model Name):
                 </label>
-                <input
-                  type="text"
-                  value={customModelName}
-                  onChange={(e) => setCustomModelName(e.target.value)}
-                  placeholder="deepseek-chat أو llama-3.3-70b"
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-900 focus:outline-hidden focus:border-indigo-500 focus:bg-white"
-                />
+                <ModelPicker provider="custom" kind="chat" value={customModelName} onChange={setCustomModelName} />
               </div>
             </div>
           )}
