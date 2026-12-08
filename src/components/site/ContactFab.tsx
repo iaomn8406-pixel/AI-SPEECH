@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Phone, X, Send } from 'lucide-react';
+import Link from 'next/link';
+import { Phone, X, Send, Mic, Video } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { DEFAULT_CONTACT, DEFAULT_WA_GREETING, DEFAULT_WA_MESSAGES, telHref } from '@/lib/site/contact';
@@ -51,7 +52,12 @@ export default function ContactFab() {
   }, [open]);
 
   const hasWa = wa.length >= 10;
-  if ((!hasWa && !tel) || HIDDEN.test(pathname)) return null;
+  // زراير سارة: لأولياء الأمور والزوار (الزائر بيروح لتسجيل الدخول الأول)، مش للأخصائي، ومش جوه صفحة المستشار نفسها
+  const role = AppStore.isLoggedIn() ? AppStore.getUserRole() : 'guest';
+  const saraOk = role !== 'specialist' && !pathname.startsWith('/parent/consultation');
+  const aiCall = c.ai_call && saraOk;
+  const aiVideo = c.ai_video && saraOk;
+  if ((!hasWa && !tel && !aiCall && !aiVideo) || HIDDEN.test(pathname)) return null;
 
   // لو في زرار «؟» بتاع دليل الصفحة، بنطلع فوقه
   const stacked = !!guideFor(pathname);
@@ -81,6 +87,28 @@ export default function ContactFab() {
             {!open && <span className="nutq-wa-ring absolute inset-0 rounded-full bg-[#25D366]" aria-hidden />}
             <span className="relative">{open ? <X className="w-6 h-6" /> : <WhatsAppIcon className="w-7 h-7" />}</span>
           </button>
+        )}
+        {aiCall && !open && (
+          <Link
+            href="/parent/consultation?call=voice"
+            aria-label="كلّم سارة (مكالمة صوتية بالذكاء الاصطناعي)"
+            title="كلّم سارة"
+            className="nutq-call-fab group w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-lg shadow-teal-900/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform ml-1 relative"
+          >
+            <Mic className="w-5 h-5" />
+            <span className="absolute -top-1 -right-1 text-[9px] font-black bg-white text-teal-700 rounded-full px-1 leading-4 shadow">AI</span>
+          </Link>
+        )}
+        {aiVideo && !open && (
+          <Link
+            href="/parent/consultation?call=video"
+            aria-label="فيديو كول مع سارة (بالذكاء الاصطناعي)"
+            title="فيديو كول مع سارة"
+            className="nutq-call-fab w-12 h-12 rounded-full bg-gradient-to-br from-pink-400 to-rose-600 text-white shadow-lg shadow-rose-900/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform ml-1 relative"
+          >
+            <Video className="w-5 h-5" />
+            <span className="absolute -top-1 -right-1 text-[9px] font-black bg-white text-rose-600 rounded-full px-1 leading-4 shadow">AI</span>
+          </Link>
         )}
         {tel && !open && (
           <a

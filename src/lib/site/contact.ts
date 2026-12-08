@@ -14,6 +14,10 @@ export interface ContactSettings {
   whatsapp_messages: string[];
   /** رقم للاتصال */
   phone: string;
+  /** زرار «كلّم سارة» (مكالمة صوتية مع المستشار الذكي) */
+  ai_call: boolean;
+  /** زرار «فيديو كول مع سارة» */
+  ai_video: boolean;
 }
 
 export const DEFAULT_WA_MESSAGES = [
@@ -30,6 +34,8 @@ export const DEFAULT_CONTACT: ContactSettings = {
   whatsapp_greeting: '',
   whatsapp_messages: [],
   phone: '',
+  ai_call: false,
+  ai_video: false,
 };
 
 export const SOCIALS: Array<{ key: SocialKey; label: string; placeholder: string; color: string }> = [
@@ -70,5 +76,7 @@ export function normalizeContact(v: unknown): ContactSettings {
     whatsapp_greeting: typeof o.whatsapp_greeting === 'string' ? o.whatsapp_greeting : '',
     whatsapp_messages: Array.isArray(o.whatsapp_messages) ? o.whatsapp_messages.filter((m) => typeof m === 'string' && m.trim()) : [],
     phone: typeof o.phone === 'string' ? o.phone : '',
+    ai_call: o.ai_call === true,
+    ai_video: o.ai_video === true,
   };
 }

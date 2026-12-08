@@ -504,6 +504,58 @@ begin
 end;
 $$;
 
+-- =========================================================================
+-- بانرات العروض: الأدمن بيعمل عرض فيظهر كبانر عريض في لوحة العميل
+-- =========================================================================
+create table if not exists public.promo_banners (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(title) between 1 and 120),
+  body text check (length(body) <= 400),
+  badge text check (length(badge) <= 40),
+  coupon_code text check (length(coupon_code) <= 40),
+  cta_label text check (length(cta_label) <= 40),
+  cta_link text check (cta_link is null or cta_link ~ '^(/|https://)' and length(cta_link) <= 300),
+  style text not null default 'teal' check (style in ('teal', 'coral', 'ocean', 'gold', 'night')),
+  segment text not null default 'all' check (segment in ('all', 'parents', 'specialists', 'free', 'paid', 'plan', 'user')),
+  plan_id text,
+  only_user_id uuid references public.profiles(id) on delete cascade,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_promo_banners_active on public.promo_banners(is_active, starts_at);
+
+-- العروض اللي تخص المستخدم الحالي بس (مابيشوفش عروض فئات تانية)
+create or replace function public.my_promo_banners()
+returns setof public.promo_banners language plpgsql stable security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_plan text;
+  v_free boolean;
+begin
+  if v_uid is null then return; end if;
+  select role into v_role from public.profiles where id = v_uid;
+  v_plan := public.my_plan_id(v_uid);
+  v_free := v_plan is null or v_plan in (select id from public.plans where is_default);
+  return query
+    select b.* from public.promo_banners b
+     where b.is_active and b.starts_at <= now() and (b.ends_at is null or b.ends_at > now())
+       and (
+         b.segment = 'all'
+         or (b.segment = 'parents' and v_role = 'parent')
+         or (b.segment = 'specialists' and v_role = 'specialist')
+         or (b.segment = 'free' and v_role <> 'admin' and v_free)
+         or (b.segment = 'paid' and v_role <> 'admin' and not v_free)
+         or (b.segment = 'plan' and v_plan = b.plan_id)
+         or (b.segment = 'user' and b.only_user_id = v_uid)
+       )
+     order by b.created_at desc
+     limit 5;
+end;
+$$;
+
 -- الكتب المصورة (الأدمن من غير حدود، والأخصائي وولي الأمر بحدود الباقة)
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
@@ -1846,6 +1898,7 @@ alter table public.knowledge_chunks enable row level security;
 alter table public.user_bonuses enable row level security;
 alter table public.page_views enable row level security;
 alter table public.issues enable row level security;
+alter table public.promo_banners enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -1996,6 +2049,8 @@ create policy user_bonuses_admin on public.user_bonuses for all using (public.is
 -- الزيارات والمشاكل: الأدمن بس يقرا ويعدّل (التسجيل نفسه من السيرفر بالـ service role)
 create policy page_views_admin on public.page_views for select using (public.is_admin());
 create policy issues_admin on public.issues for all using (public.is_admin()) with check (public.is_admin());
+-- بانرات العروض: الأدمن بس يدير، والعميل بيقرا من my_promo_banners()
+create policy promo_banners_admin on public.promo_banners for all using (public.is_admin()) with check (public.is_admin());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -2189,6 +2244,8 @@ revoke execute on function public.admin_traffic(int) from public, anon;
 revoke execute on function public.admin_funnel(int) from public, anon;
 revoke execute on function public.admin_user_journey(uuid) from public, anon;
 grant execute on function public.admin_traffic(int) to authenticated;
+revoke execute on function public.my_promo_banners() from public, anon;
+grant execute on function public.my_promo_banners() to authenticated;
 grant execute on function public.admin_funnel(int) to authenticated;
 grant execute on function public.admin_user_journey(uuid) to authenticated;
 grant execute on function public.admin_stats() to authenticated;
@@ -2435,3 +2492,6 @@ on conflict (key) do nothing;
 --   update public.profiles set role = 'admin' where email = 'your-email@example.com';
 --
 -- =========================================================================
+
+-- خلّي الـ API يشوف الجداول والدوال الجديدة فوراً
+notify pgrst, 'reload schema';

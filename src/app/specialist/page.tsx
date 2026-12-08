@@ -6,6 +6,7 @@ import PageHero from '@/components/common/PageHero';
 import Footer from '@/components/layout/Footer';
 import MobileNav from '@/components/layout/MobileNav';
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
+import PromoBanners from '@/components/site/PromoBanner';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { isValidVideoUrl, resolveVideoSource } from '@/lib/video-url';
@@ -110,6 +111,7 @@ export default function SpecialistDashboardPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <PromoBanners />
         {/* Header */}
         <PageHero
           art="specialist-dashboard"

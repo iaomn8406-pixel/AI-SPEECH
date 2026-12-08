@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Phone, Save, CheckCircle2, Loader2, Share2, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { Phone, Mic, Video, Save, CheckCircle2, Loader2, Share2, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { DEFAULT_CONTACT, DEFAULT_WA_GREETING, DEFAULT_WA_MESSAGES, SOCIALS, safeUrl, telHref, type ContactSettings, type SocialKey } from '@/lib/site/contact';
 import { toWhatsAppNumber } from '@/lib/payments/manual';
@@ -39,6 +39,8 @@ export default function ContactSettingsPanel() {
       phone: c.phone.trim(),
       whatsapp_greeting: c.whatsapp_greeting.trim().slice(0, 300),
       whatsapp_messages: c.whatsapp_messages.map((m) => m.trim().slice(0, 140)).filter(Boolean).slice(0, 6),
+      ai_call: c.ai_call,
+      ai_video: c.ai_video,
     };
     try {
       await AppStore.setSetting('contact', value);
@@ -140,6 +142,30 @@ export default function ContactSettingsPanel() {
             <input value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" className={`${input} ${telOk ? '' : 'border-rose-300 bg-rose-50'}`} />
           </label>
           <p className="text-[11px] text-gray-500 leading-relaxed">لما العميل يدوس على الأيقونة، الموبايل بيتصل بالرقم على طول. على الكمبيوتر بيفتح برنامج الاتصال لو موجود.</p>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-black text-gray-900">زراير سارة (الذكاء الاصطناعي) العايمة</h3>
+        <p className="text-[11px] text-gray-500">بتظهر لأولياء الأمور جنب زرار واتساب. اللي مش مسجل بيتحول لتسجيل الدخول الأول، والأخصائي مابيشوفهاش.</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {(
+            [
+              ['ai_call', 'مكالمة صوتية مع سارة', 'العميل يتكلم مع المستشار الذكي بصوته على طول.', Mic, 'bg-emerald-500'],
+              ['ai_video', 'فيديو كول مع سارة', 'مكالمة فيديو، سارة شايفة وسامعة الطفل وبترد عليه.', Video, 'bg-pink-500'],
+            ] as const
+          ).map(([k, label, hint, Icon, color]) => (
+            <label key={k} className="flex items-center gap-3 p-4 rounded-2xl border border-gray-200 cursor-pointer">
+              <span className={`w-10 h-10 rounded-xl ${c[k] ? `${color} text-white` : 'bg-gray-100 text-gray-400'} flex items-center justify-center shrink-0`}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-black text-gray-900">{label}</span>
+                <span className="block text-[11px] text-gray-500">{hint}</span>
+              </span>
+              <input type="checkbox" checked={c[k]} onChange={(e) => setC({ ...c, [k]: e.target.checked })} className="w-5 h-5 accent-indigo-600 shrink-0" aria-label={`إظهار ${label}`} />
+            </label>
+          ))}
         </div>
       </div>
 

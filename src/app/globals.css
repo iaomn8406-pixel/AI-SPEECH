@@ -465,3 +465,22 @@ html.theme-fade, html.theme-fade * { transition: background-color 0.45s ease, co
   .nutq-wa-fab, .nutq-call-fab, .nutq-wa-bubble { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
   .nutq-wa-ring, .nutq-wa-fab > span.relative { animation: none !important; }
 }
+
+/* ---------- بانرات العروض ---------- */
+.nutq-promo-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.85rem 1.4rem; border-radius: 1rem; background: #ffffff; font-weight: 900; font-size: 0.9rem;
+  box-shadow: 0 10px 24px -10px rgba(0,0,0,0.45); transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.nutq-promo-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgba(0,0,0,0.5); }
+.nutq-promo-cta svg { transition: transform 0.2s ease; }
+.nutq-promo-cta:hover svg { transform: translateX(-3px); }
+@keyframes nutqPromoIn { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes nutqPromoOrb { from { transform: translate(0, 0) scale(1); } to { transform: translate(30px, 20px) scale(1.15); } }
+@keyframes nutqPromoSpark { 0%, 100% { opacity: 0.25; transform: scale(0.8) rotate(0); } 50% { opacity: 0.8; transform: scale(1.1) rotate(20deg); } }
+.nutq-promo-enter { animation: nutqPromoIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.nutq-promo-orb { animation: nutqPromoOrb 9s ease-in-out infinite alternate; }
+.nutq-promo-spark { animation: nutqPromoSpark 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nutq-promo-enter, .nutq-promo-orb, .nutq-promo-spark { animation: none !important; }
+}

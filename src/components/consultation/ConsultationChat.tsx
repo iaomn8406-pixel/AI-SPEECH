@@ -163,6 +163,23 @@ export default function ConsultationChat() {
     }
   };
 
+  // جاي من زرار سارة العايم (?call=voice أو ?call=video): نبدأ المكالمة على طول
+  const autoCallDone = useRef(false);
+  useEffect(() => {
+    if (autoCallDone.current) return;
+    const kind = new URLSearchParams(window.location.search).get('call');
+    if (kind !== 'voice' && kind !== 'video') return;
+    const t = setTimeout(() => {
+      autoCallDone.current = true;
+      window.history.replaceState(null, '', window.location.pathname);
+      if (children.length === 0) return setErrorText('ضيف طفلك الأول من «إضافة طفل» عشان تبدأ المكالمة مع سارة.');
+      if (kind === 'video') setVideoCall(true);
+      else void toggleVoiceMode();
+    }, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [children]);
+
   const formatTime = (iso: string) => {
     const d = new Date(iso);
     return isNaN(d.getTime()) ? iso : d.toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' });

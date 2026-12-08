@@ -8,6 +8,7 @@ import AdminNav from '@/components/admin/AdminNav';
 import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
 import { diagnose } from '@/lib/issues/diagnose';
+import SchemaNotice from '@/components/admin/SchemaNotice';
 import { Bug, Loader2, Copy, CheckCircle2, MessageSquareWarning, Server, MonitorSmartphone, Users, Clock, MapPin, Search, ChevronDown, Trash2, Wrench, Footprints, Code2, RefreshCw } from 'lucide-react';
 
 interface Issue {
@@ -83,6 +84,7 @@ export default function AdminIssuesPage() {
   const [kind, setKind] = useState<'' | Issue['kind']>('');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
   const sb = AppStore.supabase!;
 
   const load = useCallback(() => {
@@ -90,7 +92,10 @@ export default function AdminIssuesPage() {
     if (status === 'open') query = query.in('status', ['new', 'investigating']);
     else if (status !== 'all') query = query.eq('status', status);
     if (kind) query = query.eq('kind', kind);
-    query.then(({ data }) => setList((data as Issue[]) || []));
+    query.then(({ data, error }) => {
+      setLoadError(error?.message || '');
+      setList((data as Issue[]) || []);
+    });
   }, [sb, status, kind]);
 
   useEffect(() => load(), [load]);
@@ -184,7 +189,9 @@ export default function AdminIssuesPage() {
           </label>
         </div>
 
-        {list === null ? (
+        {loadError ? (
+          <SchemaNotice error={loadError} what="قسم المشاكل" />
+        ) : list === null ? (
           <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto" />
         ) : shown.length === 0 ? (
           <div className="bg-white rounded-3xl border border-dashed border-gray-200 p-10 text-center space-y-2">

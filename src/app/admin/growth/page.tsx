@@ -9,10 +9,11 @@ import AdminHero from '@/components/admin/AdminHero';
 import MiniChart from '@/components/admin/MiniChart';
 import { AppStore } from '@/lib/store/app-store';
 import type { Plan } from '@/types/models';
-import { TrendingUp, Ticket, Megaphone, History, Settings2, Loader2, Plus, Trash2, Power, Send, Coins, Users, Percent, Gift, CheckCircle2, Globe } from 'lucide-react';
+import { TrendingUp, Ticket, Megaphone, History, Settings2, Loader2, Plus, Trash2, Power, Send, Coins, Users, Percent, Gift, CheckCircle2, Globe, BadgePercent } from 'lucide-react';
+import OffersTab from '@/components/admin/OffersTab';
 import TrafficTab from '@/components/admin/TrafficTab';
 
-type Tab = 'analytics' | 'traffic' | 'coupons' | 'broadcast' | 'audit' | 'settings';
+type Tab = 'analytics' | 'traffic' | 'offers' | 'coupons' | 'broadcast' | 'audit' | 'settings';
 
 interface Analytics {
   daily: Array<{ day: string; users: number; sessions: number; ai: number; revenue: number }>;
@@ -75,18 +76,23 @@ const FEATURE_NAMES: Record<string, string> = {
 };
 
 export default function AdminGrowthPage() {
-  const [tab, setTab] = useState<Tab>('analytics');
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window === 'undefined') return 'analytics';
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return (['analytics', 'traffic', 'offers', 'coupons', 'broadcast', 'audit', 'settings'] as const).find((x) => x === t) || 'analytics';
+  });
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <Navbar />
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <AdminHero icon={TrendingUp} title="النمو والتحليلات" description="الإيرادات والمشتركين والاستخدام، والكوبونات والرسائل الجماعية والإحالات، وسجل كل إجراء اتعمل في لوحة الإدارة." />
+        <AdminHero icon={TrendingUp} title="النمو والتحليلات والعروض" description="الإيرادات والزيارات ورحلة العميل، والعروض اللي بتظهر كبانر للعملاء، والكوبونات والرسائل الجماعية والإحالات، وسجل كل إجراء اتعمل في لوحة الإدارة." />
         <AdminNav />
         <div className="flex gap-1 p-1 bg-white rounded-2xl border border-gray-200 overflow-x-auto">
           {(
             [
               ['analytics', 'التحليلات', TrendingUp],
               ['traffic', 'الزيارات ورحلة العميل', Globe],
+              ['offers', 'العروض والبانرات', BadgePercent],
               ['coupons', 'الكوبونات', Ticket],
               ['broadcast', 'رسالة جماعية', Megaphone],
               ['audit', 'سجل الإجراءات', History],
@@ -105,6 +111,7 @@ export default function AdminGrowthPage() {
         </div>
         {tab === 'analytics' && <AnalyticsTab />}
         {tab === 'traffic' && <TrafficTab />}
+        {tab === 'offers' && <OffersTab />}
         {tab === 'coupons' && <CouponsTab />}
         {tab === 'broadcast' && <BroadcastTab />}
         {tab === 'audit' && <AuditTab />}

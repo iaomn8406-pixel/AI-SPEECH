@@ -13,6 +13,7 @@ import NoChildState from '@/components/parent/NoChildState';
 import GenerateSessionCard from '@/components/parent/GenerateSessionCard';
 import StreakBadgesCard from '@/components/parent/StreakBadgesCard';
 import PlanCard from '@/components/parent/PlanCard';
+import PromoBanners from '@/components/site/PromoBanner';
 import RecommendedVideos from '@/components/parent/RecommendedVideos';
 import HomeworkCard from '@/components/parent/HomeworkCard';
 import { Child, SessionResult, ChildGoal, Session } from '@/types/models';
@@ -94,6 +95,8 @@ export default function ParentDashboardPage() {
 
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 overflow-x-hidden">
           
+          <PromoBanners />
+
           {/* Welcome & Child Hero Card */}
           <PageHero
             art="parent-dashboard"

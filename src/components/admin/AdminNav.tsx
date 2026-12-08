@@ -7,7 +7,7 @@ import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTempl
 
 const LINKS = [
   { href: '/admin', label: 'نظرة عامة والمستخدمين', icon: LayoutDashboard },
-  { href: '/admin/growth', label: 'النمو والتحليلات', icon: TrendingUp },
+  { href: '/admin/growth', label: 'النمو والتحليلات والعروض', icon: TrendingUp },
   { href: '/admin/plans', label: 'الباقات والأسعار والمميزات', icon: Crown },
   { href: '/admin/ai-settings', label: 'الذكاء الاصطناعي', icon: Cpu },
   { href: '/admin/knowledge', label: 'مكتبة المعرفة', icon: Brain },

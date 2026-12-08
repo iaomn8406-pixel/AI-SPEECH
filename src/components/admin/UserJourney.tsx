@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2, Globe, UserPlus, Baby, Target, PlayCircle, Bot, Crown, CalendarDays, Bug, Eye } from 'lucide-react';
 import { AppStore } from '@/lib/store/app-store';
 import { sourceLabel } from '@/lib/analytics/labels';
+import SchemaNotice from './SchemaNotice';
 
 interface Journey {
   first_visit: { at: string; source: string; campaign: string | null; path: string; device: string | null } | null;
@@ -30,12 +31,12 @@ export default function UserJourney({ userId }: { userId: string }) {
 
   useEffect(() => {
     AppStore.supabase!.rpc('admin_user_journey', { p_user: userId }).then(({ data, error }) => {
-      if (error) setErr(error.message.includes('does not exist') ? 'شغّل supabase/schema.sql الأول عشان الرحلة تشتغل.' : error.message);
+      if (error) setErr(error.message);
       else setJ(data as Journey);
     });
   }, [userId]);
 
-  if (err) return <p className="text-sm font-bold text-rose-600">{err}</p>;
+  if (err) return <SchemaNotice error={err} what="خط سير العميل" />;
   if (!j) return <Loader2 className="w-6 h-6 animate-spin text-indigo-600 mx-auto" />;
 
   return (

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Eye, Users, MousePointerClick, UserPlus, ArrowDown, Info } from 'lucide-react';
 import MiniChart from '@/components/admin/MiniChart';
+import SchemaNotice from '@/components/admin/SchemaNotice';
 import { AppStore } from '@/lib/store/app-store';
 import { deviceLabel, pageLabel, sourceLabel } from '@/lib/analytics/labels';
 
@@ -35,14 +36,14 @@ export default function TrafficTab() {
     const sb = AppStore.supabase!;
     Promise.all([sb.rpc('admin_traffic', { p_days: days }), sb.rpc('admin_funnel', { p_days: days })]).then(([a, b]) => {
       const e = a.error || b.error;
-      if (e) return setErr(e.message.includes('does not exist') || e.message.includes('Could not find') ? 'شغّل ملف supabase/schema.sql في Supabase الأول عشان الزيارات تبدأ تتسجل.' : e.message);
+      if (e) return setErr(e.message);
       setErr('');
       setT(a.data as Traffic);
       setF(b.data as Funnel);
     });
   }, [days]);
 
-  if (err) return <p className="bg-white rounded-3xl border border-rose-200 p-6 text-sm font-bold text-rose-600">{err}</p>;
+  if (err) return <SchemaNotice error={err} what="قسم الزيارات" />;
   if (!t || !f) return <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto" />;
 
   const signups = (f.parent[0]?.n || 0) + (f.specialist[0]?.n || 0);
