@@ -458,6 +458,8 @@ export interface PlatformSettings {
   manual_pay_numbers?: ManualPayNumber[];
   /** رقم واتساب الإدارة لاستلام إيصالات التحويل */
   admin_whatsapp?: string;
+  /** السوشيال ميديا وواتساب والاتصال (اللي فاضي مابيظهرش) */
+  contact?: import('@/lib/site/contact').ContactSettings;
 }
 
 export interface ManualPayNumber {

@@ -41,6 +41,8 @@ const LOCAL_KEYS = {
   CURRENCY: 'nutq_currency',
 };
 
+import { DEFAULT_CONTACT, normalizeContact } from '@/lib/site/contact';
+
 export const DEFAULT_SETTINGS: PlatformSettings = {
   usd_egp_rate: 50,
   default_currency: 'EGP',
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   page_visibility: {},
   manual_pay_numbers: [],
   admin_whatsapp: '',
+  contact: DEFAULT_CONTACT,
 };
 
 type StoreEvent =
@@ -191,6 +194,7 @@ function settingsFromRows(rows: Array<{ key: string; value: any }> | null): Plat
   const s: PlatformSettings = { ...DEFAULT_SETTINGS };
   for (const r of rows || []) {
     if (r.key === 'usd_egp_rate') s.usd_egp_rate = Number(r.value) || DEFAULT_SETTINGS.usd_egp_rate;
+    else if (r.key === 'contact') s.contact = normalizeContact(r.value);
     else if (r.key in s) (s as any)[r.key] = r.value;
   }
   return s;
@@ -438,6 +442,16 @@ export class AppStore {
     const { error } = await sb.from('platform_settings').upsert({ key: 'page_visibility', value: next, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
     this.state.settings = { ...this.state.settings, page_visibility: next };
+    this.emit('plans-updated');
+  }
+
+  /** الأدمن: حفظ إعداد عام واحد (key/value) */
+  static async setSetting<K extends keyof PlatformSettings>(key: K, value: PlatformSettings[K]) {
+    const sb = this.supabase;
+    if (!sb) throw new Error('غير متصل');
+    const { error } = await sb.from('platform_settings').upsert({ key, value, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    this.state.settings = { ...this.state.settings, [key]: value };
     this.emit('plans-updated');
   }
 

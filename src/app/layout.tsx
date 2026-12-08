@@ -7,6 +7,7 @@ import CosmicBackground from "@/components/theme/CosmicBackground";
 import VisitTracker from "@/components/analytics/VisitTracker";
 import IssueReporter from "@/components/issues/IssueReporter";
 import PageGuide from "@/components/guides/PageGuide";
+import ContactFab from "@/components/site/ContactFab";
 
 export const metadata: Metadata = {
   title: "نُـطْـق | منصة الذكاء الاصطناعي لتأهيل وتطوير مهارات الأطفال",
@@ -40,6 +41,7 @@ export default function RootLayout({
           <VisitTracker />
           <IssueReporter />
           <PageGuide />
+          <ContactFab />
         </Suspense>
       </body>
     </html>

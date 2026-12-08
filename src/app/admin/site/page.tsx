@@ -8,6 +8,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import AdminNav from '@/components/admin/AdminNav';
 import AdminHero from '@/components/admin/AdminHero';
 import { AppStore } from '@/lib/store/app-store';
+import ContactSettingsPanel from '@/components/admin/ContactSettingsPanel';
 import { useStoreVersion } from '@/lib/store/use-store';
 import { TOGGLEABLE_PAGES, pageEnabled, type PageKey } from '@/lib/site/pages';
 import { Eye, EyeOff, Loader2, LayoutTemplate, ExternalLink } from 'lucide-react';
@@ -37,7 +38,7 @@ export default function AdminSitePage() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
         <AdminHero
           icon={LayoutTemplate}
-          title="صفحات الموقع"
+          title="صفحات الموقع والتواصل"
           description="الصفحة المخفية بتختفي من القوايم، ولو حد فتح رابطها هيشوف «مش متاحة حالياً». انت كأدمن بتفضل تشوفها عشان تجهزها. الصفحات الجديدة (زي الكتب) بتبدأ مخفية لحد ما تفعّلها."
         />
         <AdminNav />
@@ -75,6 +76,7 @@ export default function AdminSitePage() {
             );
           })}
         </div>
+        <ContactSettingsPanel />
       </main>
       <Footer />
       <MobileNav />

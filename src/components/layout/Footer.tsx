@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import React from 'react';
-import { Heart, ShieldCheck, Mail, Phone } from 'lucide-react';
+import { Heart, ShieldCheck } from 'lucide-react';
+import FooterSocials from '@/components/site/FooterSocials';
 
 export default function Footer() {
   return (
@@ -22,6 +23,7 @@ export default function Footer() {
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>خصوصية بيانات الأطفال مشفرة ومحمية وفق أعلى المعايير.</span>
             </div>
+            <FooterSocials />
           </div>
 
           {/* Specializations Quick Links */}
