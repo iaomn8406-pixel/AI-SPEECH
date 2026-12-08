@@ -15,6 +15,21 @@ export interface Promo {
   cta_link: string | null;
   style: PromoStyle;
   ends_at: string | null;
+  display?: 'banner' | 'popup' | 'both';
+  popup_seconds?: number;
+}
+
+/** طلب واحد للعروض في الصفحة (البانر والبوب أب بيشاركوه) */
+let cache: Promise<Promo[]> | null = null;
+let cacheAt = 0;
+export function loadMyPromos(): Promise<Promo[]> {
+  const sb = AppStore.supabase;
+  if (!sb || !AppStore.isLoggedIn() || AppStore.isAdmin()) return Promise.resolve([]);
+  if (!cache || Date.now() - cacheAt > 60_000) {
+    cacheAt = Date.now();
+    cache = Promise.resolve(sb.rpc('my_promo_banners')).then(({ data }) => (data as Promo[]) || []).catch(() => []);
+  }
+  return cache;
 }
 export type PromoStyle = 'teal' | 'coral' | 'ocean' | 'gold' | 'night';
 
@@ -36,7 +51,7 @@ function daysLeft(end: string | null) {
 }
 
 const DISMISS_KEY = 'nutq-promo-dismissed';
-function dismissed(): string[] {
+export function dismissed(): string[] {
   try {
     return JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]');
   } catch {
@@ -147,11 +162,9 @@ export default function PromoBanners({ className = '' }: { className?: string })
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    const sb = AppStore.supabase;
-    if (!sb || !AppStore.isLoggedIn()) return;
-    sb.rpc('my_promo_banners').then(({ data }) => {
+    loadMyPromos().then((data) => {
       const hidden = dismissed();
-      setList(((data as Promo[]) || []).filter((p) => !hidden.includes(p.id)));
+      setList(data.filter((p) => (p.display || 'banner') !== 'popup' && !hidden.includes(p.id)));
     });
   }, []);
 

@@ -138,34 +138,38 @@ function Bars({ title, hint, items, color }: { title: string; hint?: string; ite
   );
 }
 
-function FunnelCard({ title, visitors, steps, color }: { title: string; visitors: number; steps: Array<{ step: string; n: number }>; color: string }) {
+export function FunnelCard({ title, visitors, steps, color }: { title: string; visitors: number; steps: Array<{ step: string; n: number }>; color: string }) {
   const first = Math.max(1, steps[0]?.n || 0);
   return (
-    <section className="bg-white rounded-3xl border border-gray-200 p-5 space-y-2">
-      <h3 className="font-black text-sm text-gray-900">{title}</h3>
-      <p className="text-[11px] text-gray-500">من {visitors.toLocaleString('ar-EG')} زائر في الفترة</p>
-      <ol className="space-y-1.5">
+    <section className="bg-white rounded-3xl border border-gray-200 p-5 space-y-3">
+      <div>
+        <h3 className="font-black text-sm text-gray-900">{title}</h3>
+        <p className="text-[11px] text-gray-500">
+          من {visitors.toLocaleString('ar-EG')} زائر في الفترة • {pct(steps[0]?.n || 0, visitors)}% منهم سجّلوا
+        </p>
+      </div>
+      <ol className="space-y-1">
         {steps.map((s, i) => {
           const prev = i === 0 ? visitors : steps[i - 1].n;
-          const w = Math.max(4, (s.n / first) * 100);
+          const w = s.n > 0 ? Math.max(3, (s.n / first) * 100) : 0;
           return (
             <li key={s.step}>
               {i > 0 && (
-                <p className="flex items-center gap-1 text-[10px] font-bold text-gray-400 pr-2 py-0.5">
-                  <ArrowDown className="w-3 h-3" /> {pct(s.n, prev)}% كمّلوا
+                <p className="flex items-center gap-1 text-[10px] font-bold text-gray-400 py-1 pr-1">
+                  <ArrowDown className="w-3 h-3" /> {prev > 0 ? `${pct(s.n, prev)}% كمّلوا للخطوة دي` : 'مفيش حد وصل للخطوة اللي قبلها'}
                 </p>
               )}
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-9 bg-gray-50 rounded-xl overflow-hidden relative">
-                  <div className={`h-full bg-gradient-to-l ${color} rounded-xl transition-[width] duration-700`} style={{ width: `${w}%` }} />
-                  <span className="absolute inset-0 flex items-center px-3 text-xs font-black text-gray-900 mix-blend-normal">
-                    <span className="bg-white/90 rounded-md px-1.5 py-0.5">{s.step}</span>
+              <div className="rounded-2xl bg-slate-50 border border-gray-100 px-3 py-2.5 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className={`w-6 h-6 rounded-full bg-gradient-to-l ${color} text-white text-[11px] font-black flex items-center justify-center shrink-0`}>
+                    {(i + 1).toLocaleString('ar-EG')}
                   </span>
+                  <span className="flex-1 min-w-0 text-sm font-bold text-gray-900 truncate">{s.step}</span>
+                  <span className="text-base font-black text-gray-900 tabular-nums shrink-0">{s.n.toLocaleString('ar-EG')}</span>
                 </div>
-                <span className="w-16 text-left text-sm font-black text-gray-900">
-                  {s.n.toLocaleString('ar-EG')}
-                  {i === 0 && <span className="block text-[10px] font-bold text-gray-400">{pct(s.n, visitors)}% من الزوار</span>}
-                </span>
+                <div className="h-2 rounded-full bg-gray-200 overflow-hidden">
+                  <div className={`h-full rounded-full bg-gradient-to-l ${color} transition-[width] duration-700`} style={{ width: `${w}%` }} />
+                </div>
               </div>
             </li>
           );

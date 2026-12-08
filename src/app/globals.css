@@ -484,3 +484,19 @@ html.theme-fade, html.theme-fade * { transition: background-color 0.45s ease, co
 @media (prefers-reduced-motion: reduce) {
   .nutq-promo-enter, .nutq-promo-orb, .nutq-promo-spark { animation: none !important; }
 }
+/* بوب أب العرض */
+@keyframes nutqPromoPopIn { from { opacity: 0; transform: translateY(-14px) scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes nutqPromoPopOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-10px) scale(0.96); } }
+@keyframes nutqPromoTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.nutq-promo-pop-in { animation: nutqPromoPopIn 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.nutq-promo-pop-out { animation: nutqPromoPopOut 0.26s ease both; }
+.nutq-promo-timer { animation-name: nutqPromoTimer; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (min-width: 640px) {
+  @keyframes nutqPromoPopInDesk { from { opacity: 0; transform: translateY(24px) scale(0.94); } to { opacity: 1; transform: none; } }
+  @keyframes nutqPromoPopOutDesk { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(16px) scale(0.96); } }
+  .nutq-promo-pop-in { animation-name: nutqPromoPopInDesk; }
+  .nutq-promo-pop-out { animation-name: nutqPromoPopOutDesk; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nutq-promo-pop-in, .nutq-promo-pop-out { animation-duration: 0.01ms !important; }
+}

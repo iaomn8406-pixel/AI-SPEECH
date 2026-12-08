@@ -6,6 +6,7 @@ import { AppStore } from '@/lib/store/app-store';
 import type { Plan } from '@/types/models';
 import { PromoCard, PROMO_STYLES, type Promo, type PromoStyle } from '@/components/site/PromoBanner';
 import SchemaNotice from './SchemaNotice';
+import PromoPopup from '@/components/site/PromoPopup';
 
 interface Banner extends Promo {
   segment: string;
@@ -42,7 +43,14 @@ const empty = {
   starts_at: '',
   ends_at: '',
   notify: true,
+  display: 'both' as 'banner' | 'popup' | 'both',
+  popup_seconds: 8,
 };
+const DISPLAYS = [
+  ['both', 'بانر + بوب أب', 'بانر ثابت في اللوحة، وبوب أب مرة في اليوم'],
+  ['banner', 'بانر بس', 'بانر عريض فوق لوحة العميل'],
+  ['popup', 'بوب أب بس', 'بيظهر ثواني ويختفي لوحده (مرة في اليوم)'],
+] as const;
 
 /** الأدمن: عروض بتظهر كبانر عريض في لوحة العميل */
 export default function OffersTab() {
@@ -55,6 +63,7 @@ export default function OffersTab() {
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [now] = useState(() => Date.now());
+  const [popPreview, setPopPreview] = useState(0);
 
   const load = useCallback(() => {
     sb.from('promo_banners')
@@ -98,6 +107,8 @@ export default function OffersTab() {
       only_user_id: onlyUser,
       starts_at: f.starts_at ? new Date(`${f.starts_at}T00:00:00`).toISOString() : new Date().toISOString(),
       ends_at: f.ends_at ? new Date(`${f.ends_at}T23:59:00`).toISOString() : null,
+      display: f.display,
+      popup_seconds: Math.min(60, Math.max(3, Number(f.popup_seconds) || 8)),
     };
     const { error: err } = await sb.from('promo_banners').insert(row);
     if (err) {
@@ -196,6 +207,31 @@ export default function OffersTab() {
             </div>
           </div>
 
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold text-gray-600">يظهر إزاي</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {DISPLAYS.map(([k, l, hint]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setF({ ...f, display: k })}
+                  aria-pressed={f.display === k}
+                  title={hint}
+                  className={`px-2 py-2.5 rounded-xl text-xs font-bold border transition-colors ${f.display === k ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-gray-500">{DISPLAYS.find((d) => d[0] === f.display)?.[2]}. العميل يقدر يقفل الاتنين بعلامة ✕.</p>
+          </div>
+          {f.display !== 'banner' && (
+            <label className={label}>
+              البوب أب يختفي بعد كام ثانية ({f.popup_seconds.toLocaleString('ar-EG')} ثانية)
+              <input type="range" min={3} max={30} value={f.popup_seconds} onChange={(e) => setF({ ...f, popup_seconds: Number(e.target.value) })} className="w-full accent-indigo-600" />
+            </label>
+          )}
+
           <label className={label}>
             يظهر لمين
             <select value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })} className={input}>
@@ -246,6 +282,12 @@ export default function OffersTab() {
             <Eye className="w-4 h-4 text-indigo-600" /> معاينة: كده هيظهر عند العميل
           </p>
           <PromoCard p={preview} />
+          {f.display !== 'banner' && (
+            <button type="button" onClick={() => setPopPreview((n) => n + 1)} className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold flex items-center gap-2">
+              <Eye className="w-4 h-4" /> شوف البوب أب ({f.popup_seconds.toLocaleString('ar-EG')} ثانية)
+            </button>
+          )}
+          {popPreview > 0 && <PromoPopup key={popPreview} preview={{ ...preview, id: `pop-${popPreview}`, popup_seconds: f.popup_seconds }} onDone={() => setPopPreview(0)} />}
           <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-3 items-start">
             <p className="text-[11px] font-bold text-gray-500 sm:pt-2">على الموبايل:</p>
             <div className="max-w-[360px] w-full">
@@ -276,6 +318,7 @@ export default function OffersTab() {
                       <Users className="w-3 h-3" /> {SEGMENTS[b.segment] || b.segment}
                       {b.plan_id ? ` (${plans.find((p) => p.id === b.plan_id)?.name_ar || b.plan_id})` : ''}
                     </span>
+                    <span>{DISPLAYS.find((d) => d[0] === (b.display || 'banner'))?.[1]}{b.display !== 'banner' ? ` (${b.popup_seconds || 8} ث)` : ''}</span>
                     <span className="flex items-center gap-1">
                       <CalendarClock className="w-3 h-3" /> {new Date(b.starts_at).toLocaleDateString('ar-EG')} ← {b.ends_at ? new Date(b.ends_at).toLocaleDateString('ar-EG') : 'من غير نهاية'}
                     </span>

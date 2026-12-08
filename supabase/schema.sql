@@ -525,6 +525,15 @@ create table if not exists public.promo_banners (
   created_at timestamptz not null default now()
 );
 create index if not exists idx_promo_banners_active on public.promo_banners(is_active, starts_at);
+-- طريقة الظهور: بانر في اللوحة، أو بوب أب بيختفي لوحده بعد ثواني، أو الاتنين
+alter table public.promo_banners add column if not exists display text not null default 'banner';
+alter table public.promo_banners add column if not exists popup_seconds int not null default 8;
+do $$ begin
+  alter table public.promo_banners add constraint promo_banners_display_check check (display in ('banner', 'popup', 'both'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.promo_banners add constraint promo_banners_popup_seconds_check check (popup_seconds between 3 and 60);
+exception when duplicate_object then null; end $$;
 
 -- العروض اللي تخص المستخدم الحالي بس (مابيشوفش عروض فئات تانية)
 create or replace function public.my_promo_banners()
