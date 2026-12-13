@@ -12,7 +12,7 @@ const LINKS = [
   { href: '/admin/ai-settings', label: 'الذكاء الاصطناعي', icon: Cpu },
   { href: '/admin/knowledge', label: 'مكتبة المعرفة', icon: Brain },
   { href: '/admin/curriculum', label: 'المنهج والجلسات', icon: BookOpen },
-  { href: '/admin/kids', label: 'ركن البطل', icon: Gamepad2 },
+  { href: '/admin/kids', label: 'ركن البطل والمتابعة', icon: Gamepad2 },
   { href: '/books', label: 'الكتب', icon: Library },
   { href: '/admin/site', label: 'صفحات الموقع والتواصل', icon: LayoutTemplate },
   { href: '/admin/ai-pricing', label: 'أسعار الـ AI', icon: Calculator },

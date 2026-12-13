@@ -9,6 +9,7 @@ import AdminHero from '@/components/admin/AdminHero';
 import SchemaNotice from '@/components/admin/SchemaNotice';
 import { AppStore } from '@/lib/store/app-store';
 import { normalizeStudent, type StudentFeatures } from '@/lib/practice/settings';
+import { normalizeParent, type ParentFeatures } from '@/lib/parent/settings';
 import type { Reward } from '@/components/kids/RewardsShop';
 import { Gamepad2, Save, CheckCircle2, Loader2, Plus, Trash2, Power, Star } from 'lucide-react';
 
@@ -33,6 +34,14 @@ const NUMBERS: Array<[keyof StudentFeatures, string, number, number]> = [
   ['daily_star_cap', 'أقصى نجوم للطفل في اليوم', 10, 1000],
 ];
 
+const PARENT_TOGGLES: Array<[keyof ParentFeatures, string, string]> = [
+  ['weekly_report', 'التقرير الأسبوعي الذكي', 'كل أسبوع ولي الأمر بيلاقي تقرير: اتحسن في إيه، يركز على إيه، و3 أنشطة للبيت. والأخصائي المتابع بيشوفه.'],
+  ['referral', 'ترشيح أخصائي لما يلزم', 'لو التقرير لقى علامات قلق (الدقة نزلت، حروف كتير صعبة...) بيقترح على ولي الأمر يستشير أخصائي.'],
+  ['nudges', 'تذكير التدريب', 'لو الطفل ماتدربش كام يوم، ولي الأمر بيوصله إشعار لطيف (مرة في اليوم بالكتير).'],
+  ['caregivers', 'العيلة (أكتر من ولي أمر)', 'ولي الأمر يدعو الأب/الأم/الجدة بكود يتابعوا نفس الطفل من حساباتهم.'],
+  ['articulation_screen', 'فحص مخارج الحروف (للأخصائي)', 'جدول سريع للأخصائي يفحص كل حرف في أول/نص/آخر الكلمة ويشارك النتيجة مع ولي الأمر.'],
+];
+
 /** الأدمن: التحكم في ركن البطل (مرحلة الطالب) والجوايز */
 export default function AdminKidsPage() {
   const sb = AppStore.supabase!;
@@ -43,6 +52,8 @@ export default function AdminKidsPage() {
   const [loadError, setLoadError] = useState('');
   const [nr, setNr] = useState({ title: '', emoji: '🎁', cost: 20, kind: 'sticker' as Reward['kind'] });
   const [stats, setStats] = useState<{ missions: number; practice: number; stars: number } | null>(null);
+  const [pcfg, setPcfg] = useState<ParentFeatures>(() => normalizeParent(AppStore.getSettings().parent_features));
+  const [pState, setPState] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const loadRewards = useCallback(() => {
     sb.from('rewards')
@@ -98,7 +109,7 @@ export default function AdminKidsPage() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 pb-24 lg:pb-8">
         <AdminHero
           icon={Gamepad2}
-          title="ركن البطل"
+          title="ركن البطل والمتابعة"
           description="كل اللي الطفل بيستخدمه بنفسه: مهمة اليوم، الألعاب، وضع المراية، صوتي قبل وبعد، القراية مع سارة، والنجوم والجوايز. شغّل واقفل أي جزء وغيّر الأرقام من هنا."
         />
         <AdminNav />
@@ -145,6 +156,47 @@ export default function AdminKidsPage() {
           <button type="button" onClick={save} disabled={state === 'saving'} className="px-6 py-3 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60">
             {state === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : state === 'saved' ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
             {state === 'saved' ? 'اتحفظ ✓' : 'حفظ الإعدادات'}
+          </button>
+        </section>
+
+        <section className="bg-white rounded-3xl border border-gray-200 p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 className="font-black text-lg text-gray-900">متابعة ولي الأمر والأخصائي</h2>
+            <p className="text-xs text-gray-500 mt-1">الحاجات اللي بتساعد العيلة والأخصائي يتابعوا تقدم الطفل.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {PARENT_TOGGLES.map(([k, label, hint]) => (
+              <label key={k} className="flex items-start gap-3 p-4 rounded-2xl border border-gray-200 cursor-pointer">
+                <input type="checkbox" checked={Boolean(pcfg[k])} onChange={(e) => setPcfg({ ...pcfg, [k]: e.target.checked })} className="mt-1 w-5 h-5 accent-indigo-600 shrink-0" />
+                <span>
+                  <span className="block text-sm font-black text-gray-900">{label}</span>
+                  <span className="block text-xs text-gray-500 mt-0.5">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="text-[11px] font-bold text-gray-600 space-y-1 block max-w-xs">
+            التذكير بعد كام يوم من غير تدريب
+            <input type="number" min={1} max={14} value={pcfg.nudge_days} onChange={(e) => setPcfg({ ...pcfg, nudge_days: Number(e.target.value) })} className={input} />
+          </label>
+          <button
+            type="button"
+            onClick={async () => {
+              setPState('saving');
+              try {
+                await AppStore.setSetting('parent_features', normalizeParent(pcfg));
+                setPState('saved');
+                setTimeout(() => setPState('idle'), 1800);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : 'تعذر الحفظ');
+                setPState('idle');
+              }
+            }}
+            disabled={pState === 'saving'}
+            className="px-6 py-3 rounded-xl bg-indigo-600 text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60"
+          >
+            {pState === 'saving' ? <Loader2 className="w-4 h-4 animate-spin" /> : pState === 'saved' ? <CheckCircle2 className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            {pState === 'saved' ? 'اتحفظ ✓' : 'حفظ'}
           </button>
         </section>
 

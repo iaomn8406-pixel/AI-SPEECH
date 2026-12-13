@@ -507,15 +507,94 @@ $$;
 -- =========================================================================
 -- ركن البطل (مرحلة الطالب): نجوم وجوايز، مهمة اليوم، سجل التدريب، صوتي قبل وبعد، شات مكالمات سارة
 -- =========================================================================
--- ولي الأمر صاحب الطفل
+-- أفراد العيلة: ولي الأمر يضيف (بكود دعوة) الأب/الأم/الجدة يتابعوا نفس الطفل ويتدربوا معاه
+create table if not exists public.child_caregivers (
+  child_id uuid not null references public.children(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  relation text check (length(relation) <= 30),
+  added_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (child_id, user_id)
+);
+create index if not exists idx_caregivers_user on public.child_caregivers(user_id);
+create table if not exists public.caregiver_invites (
+  code text primary key check (code ~ '^[A-Z0-9]{8}$'),
+  child_id uuid not null references public.children(id) on delete cascade,
+  relation text check (length(relation) <= 30),
+  created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  expires_at timestamptz not null default now() + interval '7 days',
+  used_by uuid references public.profiles(id) on delete set null,
+  used_at timestamptz
+);
+
+create or replace function public.is_caregiver(p_child uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.child_caregivers g where g.child_id = p_child and g.user_id = auth.uid());
+$$;
+-- ولي الأمر صاحب الطفل أو فرد من العيلة اتضاف بدعوة
 create or replace function public.owns_child(p_child uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.children c where c.id = p_child and c.parent_id = auth.uid());
+  select exists (select 1 from public.children c where c.id = p_child and c.parent_id = auth.uid()) or public.is_caregiver(p_child);
 $$;
--- ولي الأمر أو الأخصائي المتابع أو الأدمن
+-- العيلة أو الأخصائي المتابع أو الأدمن
 create or replace function public.can_view_child(p_child uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select public.is_admin() or exists (select 1 from public.children c where c.id = p_child and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()));
+  select public.is_admin() or public.is_caregiver(p_child)
+      or exists (select 1 from public.children c where c.id = p_child and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()));
+$$;
+
+-- دعوة فرد من العيلة (صاحب الطفل بس)
+create or replace function public.create_caregiver_invite(p_child uuid, p_relation text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  v_code text;
+begin
+  if not exists (select 1 from public.children where id = p_child and parent_id = auth.uid()) then raise exception 'forbidden'; end if;
+  if (select count(*) from public.child_caregivers where child_id = p_child) >= 5 then raise exception 'وصلت لأقصى عدد (5 أفراد)'; end if;
+  delete from public.caregiver_invites where child_id = p_child and used_by is null and expires_at < now();
+  v_code := upper(substr(md5(gen_random_uuid()::text), 1, 8));
+  v_code := translate(v_code, 'abcdef', 'ABCDEF');
+  insert into public.caregiver_invites (code, child_id, relation) values (v_code, p_child, left(p_relation, 30));
+  return v_code;
+end;
+$$;
+
+-- قبول الدعوة: الحساب لازم يكون ولي أمر، والكود مرة واحدة بس
+create or replace function public.accept_caregiver_invite(p_code text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_inv public.caregiver_invites;
+begin
+  if (select role from public.profiles where id = auth.uid()) <> 'parent' then raise exception 'الدعوة لحسابات أولياء الأمور بس'; end if;
+  select * into v_inv from public.caregiver_invites where code = upper(trim(p_code)) for update;
+  if v_inv.code is null or v_inv.used_by is not null or v_inv.expires_at < now() then raise exception 'الكود غلط أو انتهى'; end if;
+  if exists (select 1 from public.children where id = v_inv.child_id and parent_id = auth.uid()) then raise exception 'ده طفلك أصلاً'; end if;
+  insert into public.child_caregivers (child_id, user_id, relation, added_by) values (v_inv.child_id, auth.uid(), v_inv.relation, v_inv.created_by)
+  on conflict do nothing;
+  update public.caregiver_invites set used_by = auth.uid(), used_at = now() where code = v_inv.code;
+  return v_inv.child_id;
+end;
+$$;
+
+-- مين بيتابع الطفل (للعيلة بس)
+create or replace function public.child_family(p_child uuid)
+returns table (user_id uuid, full_name text, relation text, is_owner boolean) language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.can_view_child(p_child) then raise exception 'forbidden'; end if;
+  return query
+    select p.id, p.full_name, 'ولي الأمر'::text, true from public.children c join public.profiles p on p.id = c.parent_id where c.id = p_child
+    union all
+    select p.id, p.full_name, coalesce(g.relation, 'فرد من العيلة'), false from public.child_caregivers g join public.profiles p on p.id = g.user_id where g.child_id = p_child;
+end;
+$$;
+
+-- شيل فرد (صاحب الطفل، أو الفرد نفسه يخرج)
+create or replace function public.remove_caregiver(p_child uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not (p_user = auth.uid() or exists (select 1 from public.children where id = p_child and parent_id = auth.uid())) then raise exception 'forbidden'; end if;
+  delete from public.child_caregivers where child_id = p_child and user_id = p_user;
+end;
 $$;
 
 -- النجوم: كل نشاط بيدي نجوم، والصرف بيتم من الدالة redeem_reward بس
@@ -667,6 +746,63 @@ create table if not exists public.child_call_messages (
   created_at timestamptz not null default now()
 );
 create index if not exists idx_call_msgs_child on public.child_call_messages(child_id, created_at desc);
+
+-- =========================================================================
+-- مرحلة ولي الأمر والأخصائي: التقرير الأسبوعي، تذكير التدريب، فحص مخارج الحروف
+-- =========================================================================
+create table if not exists public.weekly_reports (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  week_start date not null,
+  stats jsonb not null default '{}',
+  report jsonb not null default '{}',
+  refer boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (child_id, week_start)
+);
+
+-- فحص مخارج الحروف (الأخصائي): كل حرف في أول/نص/آخر الكلمة صح ولا غلط
+create table if not exists public.specialist_assessments (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  specialist_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  kind text not null default 'articulation' check (kind in ('articulation')),
+  data jsonb not null default '{}',
+  summary text check (length(summary) <= 4000),
+  shared_with_parent boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_spec_assess_child on public.specialist_assessments(child_id, created_at desc);
+
+-- تذكير التدريب: لو الطفل ماتدربش من كام يوم نبعت إشعار لطيف (مرة في اليوم بالكتير)
+create or replace function public.practice_nudge()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_days int := coalesce((select (value->>'nudge_days')::int from public.platform_settings where key = 'parent_features'), 2);
+  v_on boolean := coalesce((select (value->>'nudges')::boolean from public.platform_settings where key = 'parent_features'), true);
+  v_sent int := 0;
+  r record;
+  v_last timestamptz;
+begin
+  if auth.uid() is null or not v_on then return 0; end if;
+  if exists (select 1 from public.notifications where user_id = auth.uid() and type = 'practice_nudge' and created_at > now() - interval '20 hours') then return 0; end if;
+  for r in select c.id, c.name, c.gender from public.children c where c.parent_id = auth.uid() or public.is_caregiver(c.id) loop
+    select greatest(
+      (select max(created_at) from public.practice_log where child_id = r.id),
+      (select max(completed_at) from public.session_results where child_id = r.id),
+      (select max(created_at) from public.children where id = r.id)
+    ) into v_last;
+    if v_last is not null and v_last < now() - make_interval(days => greatest(1, v_days)) then
+      insert into public.notifications (user_id, type, title, body, link)
+      values (auth.uid(), 'practice_nudge', 'سارة وحشها ' || r.name || ' 💚',
+              case when r.gender = 'female' then 'بقالها ' else 'بقاله ' end || extract(day from now() - v_last)::int || ' أيام من غير تدريب. مهمة النهارده 5 دقايق بس!', '/parent/kids');
+      v_sent := v_sent + 1;
+      exit; -- إشعار واحد كفاية
+    end if;
+  end loop;
+  return v_sent;
+end;
+$$;
 
 -- =========================================================================
 -- بانرات العروض: الأدمن بيعمل عرض فيظهر كبانر عريض في لوحة العميل
@@ -2079,6 +2215,10 @@ alter table public.practice_log enable row level security;
 alter table public.mission_days enable row level security;
 alter table public.voice_samples enable row level security;
 alter table public.child_call_messages enable row level security;
+alter table public.child_caregivers enable row level security;
+alter table public.caregiver_invites enable row level security;
+alter table public.weekly_reports enable row level security;
+alter table public.specialist_assessments enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -2157,7 +2297,7 @@ create policy profiles_delete on public.profiles for delete using (public.is_adm
 
 -- children
 create policy children_select on public.children for select using (
-  parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin()
+  parent_id = auth.uid() or specialist_id = auth.uid() or public.is_admin() or public.is_caregiver(id)
 );
 create policy children_insert on public.children for insert with check (parent_id = auth.uid());
 create policy children_update on public.children for update using (
@@ -2166,19 +2306,11 @@ create policy children_update on public.children for update using (
 create policy children_delete on public.children for delete using (parent_id = auth.uid() or public.is_admin());
 
 -- session_results
-create policy results_select on public.session_results for select using (
-  exists (select 1 from public.children c where c.id = child_id
-          and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
-);
-create policy results_insert on public.session_results for insert with check (
-  exists (select 1 from public.children c where c.id = child_id and c.parent_id = auth.uid())
-);
+create policy results_select on public.session_results for select using (public.can_view_child(child_id));
+create policy results_insert on public.session_results for insert with check (public.owns_child(child_id));
 
 -- child_goals: الأخصائي يضيف ويعدل، ولي الأمر يشوف ويضيف أهداف (غير معتمدة)
-create policy goals_select on public.child_goals for select using (
-  exists (select 1 from public.children c where c.id = child_id
-          and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
-);
+create policy goals_select on public.child_goals for select using (public.can_view_child(child_id));
 create policy goals_insert on public.child_goals for insert with check (
   exists (select 1 from public.children c where c.id = child_id
           and (c.specialist_id = auth.uid() or (c.parent_id = auth.uid() and approved_by_specialist = false)))
@@ -2252,6 +2384,26 @@ create policy voice_samples_delete on public.voice_samples for delete using (pub
 create policy call_msgs_select on public.child_call_messages for select using (public.can_view_child(child_id));
 create policy call_msgs_insert on public.child_call_messages for insert with check (public.owns_child(child_id));
 create policy call_msgs_delete on public.child_call_messages for delete using (public.owns_child(child_id));
+
+-- العيلة: كل واحد بيشوف عضويته، وصاحب الطفل بيشوف عيلة طفله؛ الإضافة من accept_caregiver_invite بس
+create policy caregivers_select on public.child_caregivers for select using (
+  user_id = auth.uid() or exists (select 1 from public.children c where c.id = child_id and c.parent_id = auth.uid()) or public.is_admin()
+);
+create policy invites_select on public.caregiver_invites for select using (created_by = auth.uid() or public.is_admin());
+create policy invites_delete on public.caregiver_invites for delete using (created_by = auth.uid());
+-- التقرير الأسبوعي: العيلة والأخصائي يقروا، والعيلة بتحفظه (من الـ API)
+create policy weekly_select on public.weekly_reports for select using (public.can_view_child(child_id));
+create policy weekly_insert on public.weekly_reports for insert with check (public.owns_child(child_id));
+create policy weekly_update on public.weekly_reports for update using (public.owns_child(child_id)) with check (public.owns_child(child_id));
+-- فحص الأخصائي: الأخصائي المتابع بيكتب، والعيلة تشوف لو اتشارك
+create policy spec_assess_select on public.specialist_assessments for select using (
+  specialist_id = auth.uid() or public.is_admin() or (shared_with_parent and public.owns_child(child_id))
+);
+create policy spec_assess_insert on public.specialist_assessments for insert with check (
+  specialist_id = auth.uid() and exists (select 1 from public.children c where c.id = child_id and c.specialist_id = auth.uid())
+);
+create policy spec_assess_update on public.specialist_assessments for update using (specialist_id = auth.uid());
+create policy spec_assess_delete on public.specialist_assessments for delete using (specialist_id = auth.uid());
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -2328,9 +2480,7 @@ create policy settings_admin on public.platform_settings for all using (public.i
 -- ai_secrets: لا يوجد أي policy عن قصد ← لا يقرأه إلا السيرفر بالـ service role
 
 -- child_plans: ولي الأمر والأخصائي المتابع
-create policy plans_child_select on public.child_plans for select using (
-  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
-);
+create policy plans_child_select on public.child_plans for select using (public.can_view_child(child_id));
 create policy plans_child_insert on public.child_plans for insert with check (
   exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
 );
@@ -2341,7 +2491,7 @@ create policy plans_child_update on public.child_plans for update using (
 -- session_notes: الأخصائي صاحبها، وولي الأمر يشوفها لو اتشاركت
 create policy notes_select on public.session_notes for select using (
   specialist_id = auth.uid() or public.is_admin()
-  or (shared_with_parent and exists (select 1 from public.children c where c.id = child_id and c.parent_id = auth.uid()))
+  or (shared_with_parent and public.owns_child(child_id))
 );
 create policy notes_insert on public.session_notes for insert with check (
   specialist_id = auth.uid() and exists (select 1 from public.children c where c.id = child_id and c.specialist_id = auth.uid())
@@ -2350,14 +2500,12 @@ create policy notes_update on public.session_notes for update using (specialist_
 create policy notes_delete on public.session_notes for delete using (specialist_id = auth.uid());
 
 -- homework: ولي الأمر والأخصائي
-create policy homework_select on public.homework for select using (
-  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid())) or public.is_admin()
-);
+create policy homework_select on public.homework for select using (public.can_view_child(child_id));
 create policy homework_insert on public.homework for insert with check (
   exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
 );
 create policy homework_update on public.homework for update using (
-  exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
+  public.owns_child(child_id) or exists (select 1 from public.children c where c.id = child_id and c.specialist_id = auth.uid())
 );
 create policy homework_delete on public.homework for delete using (
   exists (select 1 from public.children c where c.id = child_id and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()))
@@ -2451,6 +2599,16 @@ revoke execute on function public.redeem_reward(uuid, text) from public, anon;
 grant execute on function public.redeem_reward(uuid, text) to authenticated;
 revoke execute on function public.equip_reward(uuid, text) from public, anon;
 grant execute on function public.equip_reward(uuid, text) to authenticated;
+revoke execute on function public.create_caregiver_invite(uuid, text) from public, anon;
+grant execute on function public.create_caregiver_invite(uuid, text) to authenticated;
+revoke execute on function public.accept_caregiver_invite(text) from public, anon;
+grant execute on function public.accept_caregiver_invite(text) to authenticated;
+revoke execute on function public.child_family(uuid) from public, anon;
+grant execute on function public.child_family(uuid) to authenticated;
+revoke execute on function public.remove_caregiver(uuid, uuid) from public, anon;
+grant execute on function public.remove_caregiver(uuid, uuid) to authenticated;
+revoke execute on function public.practice_nudge() from public, anon;
+grant execute on function public.practice_nudge() to authenticated;
 revoke execute on function public.child_stars(uuid) from public, anon;
 grant execute on function public.child_stars(uuid) to authenticated;
 grant execute on function public.admin_funnel(int) to authenticated;

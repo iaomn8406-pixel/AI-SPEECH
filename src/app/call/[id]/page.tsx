@@ -8,6 +8,7 @@ import { Mic, MicOff, Video, VideoOff, PhoneOff, Loader2, UserRound, RefreshCw }
 import { AppStore } from '@/lib/store/app-store';
 import { getMyBookings } from '@/lib/market';
 import type { Booking } from '@/types/models';
+import SessionNoteRecorder from '@/components/specialist/SessionNoteRecorder';
 
 type Status = 'loading' | 'waiting' | 'connecting' | 'connected' | 'ended' | 'error';
 
@@ -164,10 +165,18 @@ function CallRoom() {
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   if (status === 'ended') {
+    // الأخصائي: يكتب ملاحظات الجلسة بالـ AI فوراً وهي لسه في دماغه
+    const noteChild = me?.role === 'specialist' && booking?.child_id ? AppStore.getChildren().find((c) => c.id === booking.child_id) : null;
     return (
       <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-4 p-4 text-center">
         <p className="text-xl font-black">انتهت الجلسة</p>
         <p className="text-sm text-slate-400">المدة: {fmt(elapsed)}</p>
+        {noteChild && (
+          <div className="w-full max-w-2xl text-right text-slate-900 bg-slate-50 rounded-3xl p-2 sm:p-3">
+            <p className="px-3 pt-2 text-sm font-black text-slate-800">احكي الجلسة بصوتك والـ AI يكتبلك تقرير منظم ويبعته لولي الأمر</p>
+            <SessionNoteRecorder child={noteChild} onLocked={() => undefined} />
+          </div>
+        )}
         <Link href={me?.role === 'specialist' ? '/specialist?tab=bookings' : '/bookings'} className="px-6 py-3 rounded-2xl bg-emerald-600 font-bold">
           رجوع
         </Link>

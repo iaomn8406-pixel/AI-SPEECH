@@ -10,6 +10,8 @@ import { useStoreVersion } from '@/lib/store/use-store';
 import { speak, unlockAudio } from '@/lib/voice/tts';
 import { MicListener, recordOneUtterance, blobToBase64 } from '@/lib/voice/mic';
 import type { HomeworkItem } from '@/types/models';
+import { awardStars, logPractice } from '@/lib/practice/api';
+import { findWord } from '@/lib/practice/words';
 
 /** شاشة الواجب للطفل: صورة كبيرة + تعليمات بالصوت + نطق الكلمة أو "عملتها" */
 function HomeworkPlayer() {
@@ -51,6 +53,7 @@ function HomeworkPlayer() {
         duration_seconds: 300,
         skills_practiced: ['واجب منزلي'],
       });
+      awardStars(child.id, 'session', 5, `واجب: ${hw.title}`).catch(() => undefined);
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
       setFinished(true);
     } else if (idx < hw.items.length - 1) {
@@ -77,6 +80,7 @@ function HomeworkPlayer() {
       if (!res.ok) throw new Error();
       setFeedback({ ok: d.correct, text: d.feedback || (d.correct ? 'برافو!' : 'قربت! جرّب تاني') });
       speak(d.feedback || (d.correct ? 'برافو عليك!' : 'قربت، جرّب تاني'));
+      if (child) logPractice(child.id, [{ item: item.target_word, sound: findWord(item.target_word)?.sound, correct: Boolean(d.correct), score: Number(d.score) || null }], 'mission');
       if (d.correct) markDone(item);
     } catch {
       setFeedback({ ok: false, text: 'حصلت مشكلة، جرّب تاني.' });
@@ -117,6 +121,8 @@ function HomeworkPlayer() {
           {item.image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.image_url} alt={item.target_word || item.instruction} className="w-full h-full object-cover" />
+          ) : findWord(item.target_word) ? (
+            <span className="text-[8rem] leading-none select-none">{findWord(item.target_word)!.emoji}</span>
           ) : (
             <ImageIcon className="w-16 h-16 text-orange-200" />
           )}

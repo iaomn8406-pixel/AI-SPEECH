@@ -111,7 +111,7 @@ export default function VoiceJournal() {
 }
 
 /** تشغيل تسجيل من الباكت الخاص (رابط مؤقت) */
-function Clip({ label, sample, highlight }: { label: string; sample: Sample; highlight?: boolean }) {
+export function Clip({ label, sample, highlight }: { label: string; sample: Sample; highlight?: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);

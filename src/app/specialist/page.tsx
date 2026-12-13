@@ -16,6 +16,10 @@ import CoursesTab from '@/components/specialist/CoursesTab';
 import SessionsTab from '@/components/specialist/SessionsTab';
 import ReviewsSection from '@/components/market/ReviewsSection';
 import HomeworkCard from '@/components/parent/HomeworkCard';
+import KidProgressPanel from '@/components/specialist/KidProgressPanel';
+import EarningsTab from '@/components/specialist/EarningsTab';
+import ArticulationScreen from '@/components/specialist/ArticulationScreen';
+import WeeklyReportCard from '@/components/parent/WeeklyReportCard';
 import type { Child, ChildGoal } from '@/types/models';
 import {
   Stethoscope,
@@ -49,10 +53,11 @@ import {
   GraduationCap,
   Star,
   Wand2,
+  Wallet,
 } from 'lucide-react';
 import Link from 'next/link';
 
-type Tab = 'children' | 'schedule' | 'sessions' | 'courses' | 'videos' | 'posts' | 'reviews' | 'profile';
+type Tab = 'children' | 'schedule' | 'earnings' | 'sessions' | 'courses' | 'videos' | 'posts' | 'reviews' | 'profile';
 
 const LEVELS: Array<{ key: keyof Child; label: string }> = [
   { key: 'pronunciation_level', label: 'النطق' },
@@ -173,6 +178,7 @@ export default function SpecialistDashboardPage() {
             [
               ['children', 'الحالات', Baby],
               ['schedule', 'المواعيد والحجوزات', CalendarDays],
+              ['earnings', 'أرباحي', Wallet],
               ['sessions', 'جلساتي', Wand2],
               ['courses', 'الكورسات', GraduationCap],
               ['videos', 'فيديوهاتي', Video],
@@ -252,6 +258,7 @@ export default function SpecialistDashboardPage() {
             </div>
           ))}
 
+        {tab === 'earnings' && <EarningsTab />}
         {tab === 'schedule' && <ScheduleTab onLocked={() => setLocked({ key: 'spec_bookings', name: 'الحجز الأونلاين' })} />}
         {tab === 'sessions' && <SessionsTab onLocked={() => setLocked({ key: 'spec_session_builder', name: 'بناء جلسات بالذكاء الاصطناعي' })} />}
         {tab === 'courses' && <CoursesTab onLocked={() => setLocked({ key: 'spec_courses', name: 'بيع الكورسات' })} />}
@@ -452,6 +459,10 @@ function ChildPanel({ child, onLocked }: { child: Child; onLocked: (f: { key: st
       <SessionNoteRecorder child={child} onLocked={() => onLocked({ key: 'spec_ai_assistant', name: 'المساعد السريري الذكي' })} />
 
       <HomeworkCard child={child} compact />
+
+      <KidProgressPanel child={child} />
+      <WeeklyReportCard childId={child.id} childName={child.name} readOnly />
+      <ArticulationScreen child={child} />
 
       {/* Goals */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-200 shadow-sm space-y-4">

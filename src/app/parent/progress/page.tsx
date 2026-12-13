@@ -9,6 +9,7 @@ import { AppStore as DemoStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
 import NoChildState from '@/components/parent/NoChildState';
 import SharedNotes from '@/components/parent/SharedNotes';
+import SpecialistScreens from '@/components/parent/SpecialistScreens';
 import { Child, SessionResult } from '@/types/models';
 import { 
   TrendingUp, 
@@ -55,6 +56,7 @@ export default function ProgressPage() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-8 overflow-x-hidden">
           <SharedNotes childId={activeChild.id} />
+          <SpecialistScreens childId={activeChild.id} />
 
           <a
             href={`/parent/report?child=${activeChild.id}`}

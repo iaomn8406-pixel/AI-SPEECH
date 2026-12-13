@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import Navbar from '@/components/layout/Navbar';
 import Sidebar from '@/components/layout/Sidebar';
 import MobileNav from '@/components/layout/MobileNav';
@@ -16,7 +17,7 @@ import ChoiceGame from '@/components/kids/ChoiceGame';
 import VoiceJournal from '@/components/kids/VoiceJournal';
 import RewardsShop, { useKidStars } from '@/components/kids/RewardsShop';
 import LiveCallSession from '@/components/session/LiveCallSession';
-import { Star, Flame, Rocket, Mic, Video, Ear, Search, MessageCircleHeart, ScanFace, Gift, AudioLines, CheckCircle2, Sparkles, ChevronLeft, Target } from 'lucide-react';
+import { Star, Flame, Rocket, Mic, Video, Ear, Search, MessageCircleHeart, ScanFace, Gift, AudioLines, CheckCircle2, Sparkles, ChevronLeft, Target, ClipboardList } from 'lucide-react';
 import { unlockAudio } from '@/lib/voice/tts';
 
 type Open =
@@ -164,6 +165,37 @@ export default function KidsCornerPage() {
           >
             {doneToday ? 'العب المهمة تاني' : 'ابدأ المهمة'} <ChevronLeft className="w-5 h-5" />
           </button>
+        </section>
+      )}
+
+      {/* واجبات من الأخصائي (بتتعمل مع سارة) */}
+      {AppStore.getHomework(child.id).filter((h) => h.status === 'assigned').length > 0 && (
+        <section className="bg-white rounded-3xl border border-teal-100 p-5 sm:p-6 space-y-3">
+          <h2 className="font-black text-lg text-gray-900 flex items-center gap-2">
+            <ClipboardList className="w-5 h-5 text-teal-600" /> تدريب من الأخصائي
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {AppStore.getHomework(child.id)
+              .filter((h) => h.status === 'assigned')
+              .slice(0, 4)
+              .map((h) => {
+                const done = h.items.filter((i) => i.done).length;
+                return (
+                  <Link key={h.id} href={`/homework/${h.id}`} className="rounded-2xl border border-gray-100 bg-teal-50 p-4 flex items-center gap-3 hover:shadow-md transition-shadow">
+                    <span className="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+                      <ClipboardList className="w-5 h-5" />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-black text-gray-900 truncate">{h.title}</span>
+                      <span className="block text-xs text-gray-600">
+                        {done.toLocaleString('ar-EG')} من {h.items.length.toLocaleString('ar-EG')} خلصت{h.due_date ? ` • لحد ${new Date(h.due_date).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}` : ''}
+                      </span>
+                    </span>
+                    <ChevronLeft className="w-5 h-5 text-teal-700 shrink-0" />
+                  </Link>
+                );
+              })}
+          </div>
         </section>
       )}
 

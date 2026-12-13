@@ -462,6 +462,8 @@ export interface PlatformSettings {
   contact?: import('@/lib/site/contact').ContactSettings;
   /** ركن البطل: مهمة اليوم والنجوم والألعاب والمراية... */
   student_features?: import('@/lib/practice/settings').StudentFeatures;
+  /** التقرير الأسبوعي، التذكير، العيلة، فحص الأخصائي */
+  parent_features?: import('@/lib/parent/settings').ParentFeatures;
 }
 
 export interface ManualPayNumber {
