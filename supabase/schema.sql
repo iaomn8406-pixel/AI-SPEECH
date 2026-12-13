@@ -734,6 +734,20 @@ create table if not exists public.voice_samples (
 );
 create index if not exists idx_voice_samples_child on public.voice_samples(child_id, word, created_at);
 
+-- ذاكرة سارة: ملخص قصير بعد كل مكالمة/جلسة، وسارة بتبدأ منه المرة الجاية
+create table if not exists public.child_memories (
+  id bigserial primary key,
+  child_id uuid not null references public.children(id) on delete cascade,
+  kind text not null default 'call' check (kind in ('call', 'guided')),
+  summary text not null check (length(summary) between 1 and 1500),
+  worked_on text[] not null default '{}',
+  struggles text[] not null default '{}',
+  next_time text check (length(next_time) <= 400),
+  minutes int check (minutes between 0 and 120),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_child_memories on public.child_memories(child_id, created_at desc);
+
 -- شات مكالمات سارة (الكلام والصور وكروت المراية) بيتحفظ للطفل
 create table if not exists public.child_call_messages (
   id bigserial primary key,
@@ -2216,6 +2230,7 @@ alter table public.mission_days enable row level security;
 alter table public.voice_samples enable row level security;
 alter table public.child_call_messages enable row level security;
 alter table public.child_caregivers enable row level security;
+alter table public.child_memories enable row level security;
 alter table public.caregiver_invites enable row level security;
 alter table public.weekly_reports enable row level security;
 alter table public.specialist_assessments enable row level security;
@@ -2384,6 +2399,11 @@ create policy voice_samples_delete on public.voice_samples for delete using (pub
 create policy call_msgs_select on public.child_call_messages for select using (public.can_view_child(child_id));
 create policy call_msgs_insert on public.child_call_messages for insert with check (public.owns_child(child_id));
 create policy call_msgs_delete on public.child_call_messages for delete using (public.owns_child(child_id));
+
+-- ذاكرة سارة: العيلة والأخصائي يقروا، والعيلة بتكتب (من الـ API بعد المكالمة) وتمسح
+create policy memories_select on public.child_memories for select using (public.can_view_child(child_id));
+create policy memories_insert on public.child_memories for insert with check (public.owns_child(child_id));
+create policy memories_delete on public.child_memories for delete using (public.owns_child(child_id));
 
 -- العيلة: كل واحد بيشوف عضويته، وصاحب الطفل بيشوف عيلة طفله؛ الإضافة من accept_caregiver_invite بس
 create policy caregivers_select on public.child_caregivers for select using (

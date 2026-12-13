@@ -17,6 +17,7 @@ import ChoiceGame from '@/components/kids/ChoiceGame';
 import VoiceJournal from '@/components/kids/VoiceJournal';
 import RewardsShop, { useKidStars } from '@/components/kids/RewardsShop';
 import LiveCallSession from '@/components/session/LiveCallSession';
+import SaraMemoryCard from '@/components/kids/SaraMemoryCard';
 import { Star, Flame, Rocket, Mic, Video, Ear, Search, MessageCircleHeart, ScanFace, Gift, AudioLines, CheckCircle2, Sparkles, ChevronLeft, Target, ClipboardList } from 'lucide-react';
 import { unlockAudio } from '@/lib/voice/tts';
 
@@ -26,6 +27,7 @@ type Open =
   | { k: 'listen' }
   | { k: 'hunt' }
   | { k: 'call'; video: boolean }
+  | { k: 'guided'; words: PracticeWord[] }
   | null;
 
 /** ركن البطل: مهمة اليوم، الألعاب، المراية، مكالمة سارة، صوتي قبل وبعد، والجوايز */
@@ -199,6 +201,24 @@ export default function KidsCornerPage() {
         </section>
       )}
 
+      {/* جلسة منظمة مع سارة على خطته */}
+      {cfg.guided_session && mission.length > 0 && (
+        <button
+          type="button"
+          onClick={() => (unlockAudio(), setOpen({ k: 'guided', words: buildMission(rows || [], cfg.guided_words, [], `guided-${new Date().toDateString()}`) }))}
+          className="w-full rounded-3xl p-5 sm:p-6 text-right text-white shadow-lg flex items-center gap-4 active:scale-[0.99] transition-transform"
+          style={{ background: 'linear-gradient(120deg,#312E81 0%,#6D28D9 55%,#DB2777 100%)' }}
+        >
+          <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/20 flex items-center justify-center shrink-0 text-3xl">👩‍🏫</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[11px] font-black text-white/80">جلسة على خطتك</span>
+            <span className="block font-black text-lg sm:text-xl">جلسة مع سارة ({cfg.guided_minutes.toLocaleString('ar-EG')} دقايق)</span>
+            <span className="block text-xs text-white/85 mt-0.5">فيديو كول منظم: صور، مراية، وسارة بتسجّل كل كلمة قلتها صح</span>
+          </span>
+          <ChevronLeft className="w-6 h-6 shrink-0" />
+        </button>
+      )}
+
       {/* مكالمة سارة */}
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button type="button" onClick={() => setOpen({ k: 'call', video: true })} className="group rounded-3xl p-5 text-right text-white shadow-lg flex items-center gap-4 active:scale-[0.98] transition-transform" style={{ background: 'linear-gradient(120deg,#BE185D,#EC4899)' }}>
@@ -270,6 +290,8 @@ export default function KidsCornerPage() {
         </section>
       )}
 
+      {cfg.call_memory && <SaraMemoryCard childId={child.id} childName={child.name} />}
+
       {/* صوتي قبل وبعد */}
       {cfg.voice_journal && (
         <section className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-6 space-y-3">
@@ -328,6 +350,15 @@ export default function KidsCornerPage() {
       {open?.k === 'say' && <MissionPlayer words={open.words} title={`${open.mirror ? 'وضع المراية' : 'قول وكسب'} • حرف ${open.sound}`} source="game" starSource="game" startMirror={open.mirror} onClose={close} />}
       {open?.k === 'listen' && <ChoiceGame kind="listen" onClose={close} />}
       {open?.k === 'hunt' && <ChoiceGame kind="hunt" sounds={sounds} onClose={close} />}
+      {open?.k === 'guided' && (
+        <LiveCallSession
+          mode="child"
+          camera
+          sessionTopic={`جلسة منظمة على حروف ${[...new Set(open.words.map((w) => w.sound))].join(' و')}`}
+          agenda={{ words: open.words.map((w) => ({ word: w.word, sound: w.sound, emoji: w.emoji })), minutes: cfg.guided_minutes }}
+          onEndCall={close}
+        />
+      )}
       {open?.k === 'call' && <LiveCallSession mode="child" camera={open.video} sessionTopic={`تدريب على حروف ${sounds.join(' و')}`} onEndCall={close} />}
     </Shell>
   );

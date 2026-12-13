@@ -12,6 +12,7 @@ import RealSaraAvatar from '@/components/avatar/RealSaraAvatar';
 import { createSignals, express } from '@/lib/avatar/signals';
 import { FaceTracker, captureFrame } from '@/lib/avatar/face-tracker';
 import MirrorView from '@/components/kids/MirrorView';
+import { awardStars, logPractice, studentSettings } from '@/lib/practice/api';
 import { MOUTH_GUIDE } from '@/lib/practice/words';
 
 interface LiveCallSessionProps {
@@ -21,6 +22,8 @@ interface LiveCallSessionProps {
   mode?: 'child' | 'parent';
   /** false = مكالمة صوتية بس (من غير ما نطلب الكاميرا) */
   camera?: boolean;
+  /** جلسة منظمة: سارة بتمشي على الكلمات دي بالترتيب وبتسجّل نتيجة كل كلمة */
+  agenda?: { words: Array<{ word: string; sound: string; emoji?: string }>; minutes: number };
 }
 
 interface CallMessage {
@@ -47,7 +50,7 @@ const STATE_LABEL: Record<LoopState, string> = {
   speaking: 'سارة بتتكلم — قاطعها في أي وقت',
 };
 
-export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب', mode = 'child', camera = true }: LiveCallSessionProps) {
+export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب', mode = 'child', camera = true, agenda }: LiveCallSessionProps) {
   const child = AppStore.getActiveChild();
   const isParent = mode === 'parent';
   const name = isParent ? 'بيك' : child?.name || 'بطل';
@@ -58,6 +61,14 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
   const [level, setLevel] = useState(0);
   const [muted, setMuted] = useState(false);
   const [duration, setDuration] = useState(0);
+  // الجلسة المنظمة: نتيجة كل كلمة + شاشة الختام
+  const [results, setResults] = useState<Record<string, boolean>>({});
+  const resultsRef = useRef<Record<string, boolean>>({});
+  const [finished, setFinished] = useState(false);
+  const startedAtRef = useRef<string>('');
+  const memorySaved = useRef(false);
+  const wrapNudged = useRef(false);
+  const agendaBody = agenda ? { words: agenda.words.map((w) => ({ word: w.word, sound: w.sound })), minutes: agenda.minutes } : undefined;
   const [showChat, setShowChat] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<CallMessage[]>([]);
@@ -98,6 +109,17 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     const t = setInterval(() => setDuration((d) => d + 1), 1000);
     return () => clearInterval(t);
   }, [started]);
+
+  // الجلسة المنظمة: لما الوقت يقرب يخلص نقول لسارة تختم
+  useEffect(() => {
+    if (!agenda || !started || finished || wrapNudged.current) return;
+    if (duration >= agenda.minutes * 60 - 45) {
+      wrapNudged.current = true;
+      const note = '(الوقت قرب يخلص — اختمي الجلسة دلوقتي: امدحيه وقوليله النتيجة وودّعيه)';
+      if (rtRef.current) rtRef.current.sendText(note, true);
+      else loopRef.current?.sendText(note);
+    }
+  }, [agenda, started, finished, duration]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -263,6 +285,22 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       });
   }, [started, isParent, child?.id]);
 
+  /** سارة قيّمت كلمة من الخطة: نعلّمها، نسجّلها في التدريب، ونديله نجوم */
+  const onWordResult = useCallback(
+    (word: string, correct: boolean) => {
+      if (!agenda || !child?.id) return;
+      const w = agenda.words.find((x) => x.word === word.trim()) || agenda.words.find((x) => word.includes(x.word));
+      if (!w || w.word in resultsRef.current) return;
+      resultsRef.current = { ...resultsRef.current, [w.word]: correct };
+      setResults(resultsRef.current);
+      logPractice(child.id, [{ item: w.word, sound: w.sound, correct }], 'call');
+      const cfg = studentSettings();
+      awardStars(child.id, 'call', correct ? cfg.stars_correct : cfg.stars_try, w.word).catch(() => undefined);
+      if (correct) express(signals.current, 'clap');
+    },
+    [agenda, child?.id]
+  );
+
   const showMouth = useCallback(
     (sound: string, word: string) => {
       const snd = sound.trim().slice(0, 2);
@@ -310,7 +348,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       const res = await fetch('/api/ai/agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, childId: child?.id, topic: sessionTopic, history: historyRef.current.slice(-12) }),
+        body: JSON.stringify({ message: text, childId: child?.id, topic: sessionTopic, history: historyRef.current.slice(-12), agenda: agendaBody }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 402) {
@@ -323,10 +361,12 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       if (data.dismiss_image) setOverlay(null);
       if (data.show_image && data.image_prompt) showImage(data.image_prompt, data.image_caption || '');
       if (data.show_mouth && data.mouth_sound) showMouth(String(data.mouth_sound), String(data.mouth_word || ''));
+      if (data.word_result?.word) onWordResult(String(data.word_result.word), Boolean(data.word_result.correct));
+      if (data.session_complete && agenda) setTimeout(() => setFinished(true), 2500);
       return reply;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [child?.id, sessionTopic, showImage, showMouth]
+    [child?.id, sessionTopic, showImage, showMouth, onWordResult]
   );
 
   /** المكالمة اللحظية (Gemini Live / OpenAI Realtime) — لو فشلت نرجع للطريقة العادية */
@@ -337,7 +377,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       const res = await fetch('/api/ai/realtime', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ childId: child?.id, topic: sessionTopic, mode, avatar: true, camera: Boolean(camStream.current) }),
+        body: JSON.stringify({ childId: child?.id, topic: sessionTopic, mode, avatar: true, camera: Boolean(camStream.current), agenda: agendaBody }),
       });
       if (!res.ok) return false;
       const session = await res.json();
@@ -361,6 +401,8 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
           if (name === 'show_image' && args.prompt) showImage(String(args.prompt), String(args.caption || ''));
           if (name === 'dismiss_image') setOverlay(null);
           if (name === 'show_mouth' && args.sound) showMouth(String(args.sound), String(args.word || ''));
+          if (name === 'word_result' && args.word) onWordResult(String(args.word), args.correct === true || args.correct === 'true');
+          if (name === 'session_complete' && agenda) setTimeout(() => setFinished(true), 2500);
           if (name === 'express' && args.emotion) express(signals.current, String(args.emotion));
         },
       });
@@ -399,6 +441,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     }
     // الكاميرا اختيارية: لو الطفل رفضها المكالمة بتكمل عادي (وفي المكالمة الصوتية مابنطلبهاش)
     if (camera) await startCamera();
+    startedAtRef.current = new Date(Date.now() - 2000).toISOString();
     if (await tryRealtime()) {
       setStarted(true);
       AppStore.logUsage(isParent ? 'ai_consultation' : 'live_call', child?.id);
@@ -434,7 +477,26 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     if (greeting) loop.say(greeting);
   };
 
+  /** ذاكرة سارة: ملخص المكالمة بيتحفظ عشان تكمّل منه المرة الجاية */
+  const saveMemory = () => {
+    if (memorySaved.current || isParent || !child?.id || !startedAtRef.current || !studentSettings().call_memory) return;
+    memorySaved.current = true;
+    fetch('/api/ai/call-memory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        childId: child.id,
+        since: startedAtRef.current,
+        kind: agenda ? 'guided' : 'call',
+        minutes: Math.round(duration / 60),
+        results: Object.entries(resultsRef.current).map(([word, correct]) => ({ word, correct })),
+      }),
+    }).catch(() => undefined);
+  };
+
   const endCall = () => {
+    saveMemory();
     stopCamera();
     loopRef.current?.stop();
     rtRef.current?.stop();
@@ -498,6 +560,50 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       <div className="flex-1 min-h-0 flex">
         {/* Stage */}
         <div className="flex-1 flex flex-col items-center justify-center p-4 text-center relative">
+          {/* الجلسة المنظمة: الكلمات ونتيجتها */}
+          {agenda && started && (
+            <div className="absolute top-3 inset-x-3 z-[5] flex flex-wrap justify-center gap-1.5" aria-label="كلمات الجلسة">
+              {agenda.words.map((w) => {
+                const r = results[w.word];
+                return (
+                  <span
+                    key={w.word}
+                    className={`px-2.5 py-1 rounded-full text-xs font-black border transition-colors ${
+                      r === true ? 'bg-emerald-500 border-emerald-400 text-white' : r === false ? 'bg-amber-400 border-amber-300 text-slate-900' : 'bg-white/10 border-white/20 text-white/80'
+                    }`}
+                  >
+                    {w.emoji ? `${w.emoji} ` : ''}
+                    {w.word} {r === true ? '✓' : r === false ? '↻' : ''}
+                  </span>
+                );
+              })}
+              <span className="px-2.5 py-1 rounded-full text-xs font-black bg-black/30 text-white/80">
+                ⏱ {Math.max(0, agenda.minutes - Math.floor(duration / 60)).toLocaleString('ar-EG')} د
+              </span>
+            </div>
+          )}
+          {finished && agenda && (
+            <div className="absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+              <div className="bg-white text-slate-900 rounded-[2rem] p-6 sm:p-8 w-full max-w-sm text-center space-y-4 animate-pop-in">
+                <p className="text-6xl">{Object.values(results).filter(Boolean).length === agenda.words.length ? '🏆' : '🌟'}</p>
+                <h2 className="text-2xl font-black">خلصنا الجلسة!</h2>
+                <p className="font-bold text-gray-600">
+                  قلت {Object.values(results).filter(Boolean).length.toLocaleString('ar-EG')} من {agenda.words.length.toLocaleString('ar-EG')} كلمات صح
+                </p>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {agenda.words.map((w) => (
+                    <span key={w.word} className={`px-2.5 py-1 rounded-full text-sm font-bold ${results[w.word] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {w.emoji} {w.word}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500">سارة هتفتكر الجلسة دي وتكمّل منها المرة الجاية 💚</p>
+                <button type="button" onClick={endCall} className="w-full py-4 rounded-2xl bg-indigo-600 text-white text-lg font-black">
+                  تمام
+                </button>
+              </div>
+            </div>
+          )}
           <div className="relative w-full max-w-[min(19rem,40dvh)] sm:max-w-[min(24rem,48dvh)]">
             <div
               className={`absolute inset-0 -m-4 rounded-[2.5rem] blur-2xl transition-colors duration-300 ${

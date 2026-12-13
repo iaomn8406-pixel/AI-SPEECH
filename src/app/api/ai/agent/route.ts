@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { aiChat, getAIConfig } from '@/lib/ai/server-config';
+import { aiChat, getAIConfig, getPlatformSettings } from '@/lib/ai/server-config';
 import { childAgentPrompt } from '@/lib/ai/prompts';
 import { dailyCap, featureAllowed, logUsage, requireUser } from '@/lib/api/guard';
 import type { Child } from '@/types/models';
+import { memoryBlock } from '@/lib/ai/child-memory';
+import { guidedInstructions, parseAgenda } from '@/lib/ai/guided-session';
+import { normalizeStudent } from '@/lib/practice/settings';
 
 /** عقل الأخصائية في المكالمة الصوتية مع الطفل */
 export async function POST(req: NextRequest) {
@@ -33,9 +36,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ reply: 'معلش يا بطل، أنا مش قادرة أسمعك كويس دلوقتي. جرب كمان شوية!', show_image: false, offline: true });
   }
 
+  // الذاكرة بتتبعت مع أول رسالة بس (التحية)، والخطة مع كل رسالة
+  const student = normalizeStudent((await getPlatformSettings()).student_features);
+  const agenda = student.guided_session ? parseAgenda(body.agenda) : null;
+  let system = childAgentPrompt(child, topic);
+  if (child && student.call_memory && !message.trim()) system += await memoryBlock(ctx, child.id, child.name);
+  if (agenda && child) {
+    system +=
+      guidedInstructions(agenda, child.name, false) +
+      '\nفي JSON زوّدي: "word_result": {"word": "...", "correct": true} لما تقيّمي كلمة من الخطة (وإلا null)، و "session_complete": true في رسالة الوداع بس.';
+  }
   const userTurn = message.trim() ? `الطفل قال: «${message}»` : 'الطفل لسه داخل المكالمة — ابدئي بتحية قصيرة وسؤال بسيط يفتح التدريب.';
   try {
-    const out = await aiChat(cfg, [{ role: 'system', content: childAgentPrompt(child, topic) }, ...history, { role: 'user', content: userTurn }], {
+    const out = await aiChat(cfg, [{ role: 'system', content: system }, ...history, { role: 'user', content: userTurn }], {
       temperature: 0.7,
       maxTokens: 400,
       json: true, knowledge: 'child' });
@@ -55,6 +68,11 @@ export async function POST(req: NextRequest) {
       show_mouth: Boolean(parsed.show_mouth) && typeof parsed.mouth_sound === 'string' && parsed.mouth_sound.length > 0,
       mouth_sound: String(parsed.mouth_sound || '').trim().slice(0, 2),
       mouth_word: String(parsed.mouth_word || '').slice(0, 40),
+      word_result:
+        parsed.word_result && typeof parsed.word_result === 'object' && typeof (parsed.word_result as { word?: unknown }).word === 'string'
+          ? { word: String((parsed.word_result as { word: string }).word).slice(0, 40), correct: Boolean((parsed.word_result as { correct?: unknown }).correct) }
+          : null,
+      session_complete: Boolean(parsed.session_complete),
       target_word: String(parsed.target_word || '').slice(0, 60),
     });
   } catch (err) {

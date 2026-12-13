@@ -22,6 +22,12 @@ export interface StudentFeatures {
   stars_session: number;
   rewards: boolean;
   daily_star_cap: number;
+  /** سارة بتفتكر كل مكالمة (ملخص قصير) وبتكمّل منه المرة الجاية */
+  call_memory: boolean;
+  /** جلسة منظمة مع سارة على خطة الطفل */
+  guided_session: boolean;
+  guided_words: number;
+  guided_minutes: number;
 }
 
 export const DEFAULT_STUDENT: StudentFeatures = {
@@ -40,6 +46,10 @@ export const DEFAULT_STUDENT: StudentFeatures = {
   stars_session: 3,
   rewards: true,
   daily_star_cap: 150,
+  call_memory: true,
+  guided_session: true,
+  guided_words: 6,
+  guided_minutes: 10,
 };
 
 const clampN = (v: unknown, min: number, max: number, d: number) => {
@@ -67,5 +77,9 @@ export function normalizeStudent(v: unknown): StudentFeatures {
     stars_session: clampN(o.stars_session, 0, 20, d.stars_session),
     rewards: b(o.rewards, d.rewards),
     daily_star_cap: clampN(o.daily_star_cap, 10, 1000, d.daily_star_cap),
+    call_memory: b(o.call_memory, d.call_memory),
+    guided_session: b(o.guided_session, d.guided_session),
+    guided_words: clampN(o.guided_words, 3, 12, d.guided_words),
+    guided_minutes: clampN(o.guided_minutes, 5, 25, d.guided_minutes),
   };
 }

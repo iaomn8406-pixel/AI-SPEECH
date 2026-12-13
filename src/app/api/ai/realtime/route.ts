@@ -7,6 +7,9 @@ import { childFocusBlock, userContextBlock } from '@/lib/ai/user-context';
 import { childRealtimePrompt, parentConsultantPrompt } from '@/lib/ai/prompts';
 import { PREBUILT_SESSIONS } from '@/lib/demo/prebuilt-curriculum';
 import type { Child, ChildGoal, SessionResult } from '@/types/models';
+import { memoryBlock } from '@/lib/ai/child-memory';
+import { GUIDED_TOOLS, guidedInstructions, parseAgenda } from '@/lib/ai/guided-session';
+import { normalizeStudent } from '@/lib/practice/settings';
 
 const TOOLS = [
   {
@@ -121,7 +124,15 @@ export async function POST(req: NextRequest) {
   else if (child) instructions += await childFocusBlock(ctx, child);
   // مقتطفات من مكتبة المعرفة عن موضوع المكالمة ومشكلة الطفل
   instructions += await knowledgeContext(`${topic} ${child?.primary_issue || ''} ${mode === 'parent' ? 'نصائح لولي الأمر' : 'تدريب الطفل'}`, 4000);
-  const tools = avatar ? [...TOOLS, EXPRESS_TOOL] : TOOLS;
+  // ذاكرة سارة عن الطفل + الجلسة المنظمة (لو مطلوبة)
+  const student = normalizeStudent(s.student_features);
+  let agenda = null as ReturnType<typeof parseAgenda>;
+  if (mode === 'child' && child) {
+    if (student.call_memory) instructions += await memoryBlock(ctx, child.id, child.name);
+    agenda = student.guided_session ? parseAgenda(body.agenda) : null;
+    if (agenda) instructions += guidedInstructions(agenda, child.name, true);
+  }
+  const tools = [...(avatar ? [...TOOLS, EXPRESS_TOOL] : TOOLS), ...(agenda ? GUIDED_TOOLS : [])];
 
   const pref = String(s.realtime_provider || 'auto');
   if (pref === 'off') return NextResponse.json({ error: 'المكالمة اللحظية متوقفة', fallback: true }, { status: 503 });

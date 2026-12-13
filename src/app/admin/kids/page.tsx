@@ -21,6 +21,8 @@ const TOGGLES: Array<[keyof StudentFeatures, string, string]> = [
   ['voice_journal', 'صوتي قبل وبعد', 'تسجيل أسبوعي لنفس الكلمات ومقارنة أول تسجيل بآخر تسجيل.'],
   ['read_along', 'اقرا مع سارة (الكتب)', 'الطفل يقرا صفحة الكتاب بصوته وسارة تسمعه.'],
   ['rewards', 'النجوم والجوايز', 'الطفل بيجمع نجوم ويصرفها على ملصقات وإكسسوارات.'],
+  ['call_memory', 'ذاكرة سارة', 'بعد كل مكالمة بيتحفظ ملخص قصير، وسارة بتبدأ منه المكالمة الجاية («فاكر امبارح…»). ولي الأمر بيشوفه ويمسحه.'],
+  ['guided_session', 'جلسة منظمة مع سارة', 'فيديو كول بخطة: كلمات الطفل بالترتيب، صور ومراية، وسارة بتسجّل كل كلمة صح ولا لأ، وفي الآخر نتيجة.'],
 ];
 
 const NUMBERS: Array<[keyof StudentFeatures, string, number, number]> = [
@@ -32,6 +34,8 @@ const NUMBERS: Array<[keyof StudentFeatures, string, number, number]> = [
   ['mission_bonus', 'نجوم إضافية لما المهمة تخلص', 0, 20],
   ['stars_session', 'نجوم الجلسة المكتملة', 0, 20],
   ['daily_star_cap', 'أقصى نجوم للطفل في اليوم', 10, 1000],
+  ['guided_words', 'كلمات الجلسة المنظمة', 3, 12],
+  ['guided_minutes', 'مدة الجلسة المنظمة (دقايق)', 5, 25],
 ];
 
 const PARENT_TOGGLES: Array<[keyof ParentFeatures, string, string]> = [
