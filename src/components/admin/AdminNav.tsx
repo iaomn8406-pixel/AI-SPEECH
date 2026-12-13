@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator, Brain, Bug } from 'lucide-react';
+import { LayoutDashboard, Crown, Cpu, BookOpen, TrendingUp, Library, LayoutTemplate, Calculator, Brain, Bug, Gamepad2 } from 'lucide-react';
 
 const LINKS = [
   { href: '/admin', label: 'نظرة عامة والمستخدمين', icon: LayoutDashboard },
@@ -12,6 +12,7 @@ const LINKS = [
   { href: '/admin/ai-settings', label: 'الذكاء الاصطناعي', icon: Cpu },
   { href: '/admin/knowledge', label: 'مكتبة المعرفة', icon: Brain },
   { href: '/admin/curriculum', label: 'المنهج والجلسات', icon: BookOpen },
+  { href: '/admin/kids', label: 'ركن البطل', icon: Gamepad2 },
   { href: '/books', label: 'الكتب', icon: Library },
   { href: '/admin/site', label: 'صفحات الموقع والتواصل', icon: LayoutTemplate },
   { href: '/admin/ai-pricing', label: 'أسعار الـ AI', icon: Calculator },

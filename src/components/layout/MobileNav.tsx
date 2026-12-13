@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import { Home, Sparkles, Bot, UserCircle2, Video, Stethoscope, ShieldAlert, Crown, Users } from 'lucide-react';
+import { Home, Sparkles, Bot, UserCircle2, Video, Stethoscope, ShieldAlert, Crown, Users, Gamepad2 } from 'lucide-react';
 import Link from 'next/link';
 import { AppStore } from '@/lib/store/app-store';
 import { useStoreVersion } from '@/lib/store/use-store';
@@ -40,7 +40,7 @@ export default function MobileNav() {
               { href: '/', label: 'الرئيسية', icon: Home },
               { href: '/sessions', label: 'الجلسات', icon: Sparkles },
               { href: '/parent/consultation', label: 'استشر AI', icon: Bot, isCenter: true },
-              { href: '/videos', label: 'فيديوهات', icon: Video },
+              AppStore.getSettings().student_features?.enabled === false ? { href: '/videos', label: 'فيديوهات', icon: Video } : { href: '/parent/kids', label: 'ركن البطل', icon: Gamepad2 },
               { href: '/parent', label: 'لوحتي', icon: UserCircle2 },
             ]
           : [

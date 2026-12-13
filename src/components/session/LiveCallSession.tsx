@@ -11,12 +11,16 @@ import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
 import RealSaraAvatar from '@/components/avatar/RealSaraAvatar';
 import { createSignals, express } from '@/lib/avatar/signals';
 import { FaceTracker, captureFrame } from '@/lib/avatar/face-tracker';
+import MirrorView from '@/components/kids/MirrorView';
+import { MOUTH_GUIDE } from '@/lib/practice/words';
 
 interface LiveCallSessionProps {
   onEndCall: () => void;
   sessionTopic?: string;
   /** child = تدريب الطفل، parent = ولي الأمر بيستشير سارة في مشكلة */
   mode?: 'child' | 'parent';
+  /** false = مكالمة صوتية بس (من غير ما نطلب الكاميرا) */
+  camera?: boolean;
 }
 
 interface CallMessage {
@@ -24,7 +28,16 @@ interface CallMessage {
   sender: 'specialist' | 'child';
   text: string;
   image?: { url: string | null; caption: string; loading?: boolean; failed?: boolean };
+  /** كارت المراية (الحرف والكلمة) */
+  mouth?: { sound: string; word: string };
+  /** من مكالمة قديمة (محفوظة) */
+  old?: boolean;
+  at?: string;
 }
+
+type Overlay =
+  | ({ kind: 'image'; msgId: string } & NonNullable<CallMessage['image']>)
+  | { kind: 'mouth'; msgId: string; sound: string; word: string };
 
 const STATE_LABEL: Record<LoopState, string> = {
   idle: 'جاهزة',
@@ -34,7 +47,7 @@ const STATE_LABEL: Record<LoopState, string> = {
   speaking: 'سارة بتتكلم — قاطعها في أي وقت',
 };
 
-export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب', mode = 'child' }: LiveCallSessionProps) {
+export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل النطق والتخاطب', mode = 'child', camera = true }: LiveCallSessionProps) {
   const child = AppStore.getActiveChild();
   const isParent = mode === 'parent';
   const name = isParent ? 'بيك' : child?.name || 'بطل';
@@ -48,7 +61,16 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
   const [showChat, setShowChat] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<CallMessage[]>([]);
-  const [overlay, setOverlay] = useState<CallMessage['image'] & { msgId: string } | null>(null);
+  const [overlay, setOverlayState] = useState<Overlay | null>(null);
+  const overlayRef = useRef<{ o: Overlay | null; at: number }>({ o: null, at: 0 });
+  const setOverlay = useCallback((o: Overlay | null | ((prev: Overlay | null) => Overlay | null)) => {
+    setOverlayState((prev) => {
+      const next = typeof o === 'function' ? o(prev) : o;
+      if (next?.msgId !== prev?.msgId) overlayRef.current = { o: next, at: Date.now() };
+      else overlayRef.current.o = next;
+      return next;
+    });
+  }, []);
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(!allowed);
 
@@ -88,7 +110,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       if (minuteTimer.current) clearInterval(minuteTimer.current);
       stopCamera();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     []
   );
 
@@ -177,13 +199,88 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
     else if (!(await startCamera())) setError('مش قادرين نفتح الكاميرا — اسمح بالكاميرا من إعدادات المتصفح.');
   };
 
-  const push = (m: CallMessage) => setMessages((prev) => [...prev, m]);
+  /** بنحفظ شات مكالمة الطفل (الكلام والصور وكروت المراية) عشان يرجعله */
+  const persist = useCallback(
+    (m: CallMessage) => {
+      if (isParent || !child?.id || !AppStore.supabase) return;
+      const url = m.image?.url && /^https:\/\//.test(m.image.url) ? m.image.url.slice(0, 600) : null;
+      AppStore.supabase
+        .from('child_call_messages')
+        .insert({
+          child_id: child.id,
+          sender: m.sender === 'child' ? 'child' : 'sara',
+          kind: m.mouth ? 'mouth' : m.image ? 'image' : 'text',
+          text: m.mouth ? `${m.mouth.sound}|${m.mouth.word}` : (m.text || '').slice(0, 2000),
+          image_url: url,
+          caption: (m.image?.caption || '').slice(0, 120) || null,
+        })
+        .then(() => undefined);
+    },
+    [isParent, child?.id]
+  );
+
+  const push = (m: CallMessage) => {
+    setMessages((prev) => [...prev, m]);
+    if (!m.image?.loading) persist(m);
+    // الطفل جاوب وهو شايف الصورة/المراية: نشيلها بعد لحظة (فضلت معروضة لحد ما يرد)
+    if (m.sender === 'child' && m.text.trim()) {
+      const cur = overlayRef.current;
+      const ready = cur.o && !(cur.o.kind === 'image' && cur.o.loading);
+      if (ready && Date.now() - cur.at > 1500) {
+        const id = cur.o!.msgId;
+        setTimeout(() => setOverlay((o) => (o && o.msgId === id ? null : o)), 1400);
+      }
+    }
+  };
+
+  // شات المكالمات اللي فاتت (آخر 30 رسالة)
+  const historyLoaded = useRef(false);
+  useEffect(() => {
+    if (!started || isParent || !child?.id || historyLoaded.current || !AppStore.supabase) return;
+    historyLoaded.current = true;
+    AppStore.supabase
+      .from('child_call_messages')
+      .select('id, sender, kind, text, image_url, caption, created_at')
+      .eq('child_id', child.id)
+      .order('created_at', { ascending: false })
+      .limit(30)
+      .then(({ data }) => {
+        const old = ((data as Array<{ id: number; sender: string; kind: string; text: string | null; image_url: string | null; caption: string | null; created_at: string }>) || [])
+          .reverse()
+          .map<CallMessage>((r) => {
+            const [sound, word] = r.kind === 'mouth' ? (r.text || '').split('|') : ['', ''];
+            return {
+              id: `old-${r.id}`,
+              sender: r.sender === 'child' ? 'child' : 'specialist',
+              text: r.kind === 'mouth' ? 'بص في المراية 🪞' : r.kind === 'image' ? 'بص على الصورة دي 👇' : r.text || '',
+              image: r.kind === 'image' ? { url: r.image_url, caption: r.caption || '' } : undefined,
+              mouth: r.kind === 'mouth' ? { sound, word: word || '' } : undefined,
+              old: true,
+              at: r.created_at,
+            };
+          });
+        if (old.length) setMessages((prev) => [...old, ...prev]);
+      });
+  }, [started, isParent, child?.id]);
+
+  const showMouth = useCallback(
+    (sound: string, word: string) => {
+      const snd = sound.trim().slice(0, 2);
+      if (!snd) return;
+      const id = `mouth-${Date.now()}`;
+      const m: CallMessage = { id, sender: 'specialist', text: 'بص في المراية 🪞', mouth: { sound: snd, word } };
+      push(m);
+      setOverlay({ kind: 'mouth', msgId: id, sound: snd, word });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setOverlay]
+  );
 
   const showImage = useCallback(async (prompt: string, caption: string) => {
     const id = `img-${Date.now()}`;
     const pending = { url: null, caption, loading: true };
     push({ id, sender: 'specialist', text: 'بص على الصورة دي 👇', image: pending });
-    setOverlay({ ...pending, msgId: id });
+    setOverlay({ kind: 'image', ...pending, msgId: id });
     try {
       const res = await fetch('/api/ai/image', {
         method: 'POST',
@@ -194,13 +291,15 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       if (!res.ok || !data.url) throw new Error();
       const img = { url: data.url as string, caption };
       setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, image: img } : m)));
-      setOverlay((o) => (o && o.msgId === id ? { ...img, msgId: id } : o));
+      setOverlay((o) => (o && o.msgId === id ? { kind: 'image', ...img, msgId: id } : o));
+      persist({ id, sender: 'specialist', text: '', image: img });
     } catch {
       const img = { url: null, caption, failed: true };
       setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, image: img } : m)));
-      setOverlay((o) => (o && o.msgId === id ? { ...img, msgId: id } : o));
+      setOverlay((o) => (o && o.msgId === id ? { kind: 'image', ...img, msgId: id } : o));
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persist, setOverlay]);
 
   const askAgent = useCallback(
     async (text: string): Promise<string | null> => {
@@ -223,9 +322,11 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       push({ id: `s-${Date.now()}`, sender: 'specialist', text: reply });
       if (data.dismiss_image) setOverlay(null);
       if (data.show_image && data.image_prompt) showImage(data.image_prompt, data.image_caption || '');
+      if (data.show_mouth && data.mouth_sound) showMouth(String(data.mouth_sound), String(data.mouth_word || ''));
       return reply;
     },
-    [child?.id, sessionTopic, showImage]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [child?.id, sessionTopic, showImage, showMouth]
   );
 
   /** المكالمة اللحظية (Gemini Live / OpenAI Realtime) — لو فشلت نرجع للطريقة العادية */
@@ -259,6 +360,7 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
         onTool: (name, args) => {
           if (name === 'show_image' && args.prompt) showImage(String(args.prompt), String(args.caption || ''));
           if (name === 'dismiss_image') setOverlay(null);
+          if (name === 'show_mouth' && args.sound) showMouth(String(args.sound), String(args.word || ''));
           if (name === 'express' && args.emotion) express(signals.current, String(args.emotion));
         },
       });
@@ -295,8 +397,8 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
       setError('الجهاز أو المتصفح ده مش بيدعم المايكروفون. جرّب كروم أو سفاري.');
       return;
     }
-    // الكاميرا اختيارية: لو الطفل رفضها المكالمة بتكمل عادي
-    await startCamera();
+    // الكاميرا اختيارية: لو الطفل رفضها المكالمة بتكمل عادي (وفي المكالمة الصوتية مابنطلبهاش)
+    if (camera) await startCamera();
     if (await tryRealtime()) {
       setStarted(true);
       AppStore.logUsage(isParent ? 'ai_consultation' : 'live_call', child?.id);
@@ -452,32 +554,55 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
             <p className="mt-4 text-xs text-amber-200 max-w-xs">المكالمة الذكية غير متاحة حالياً، جرّب لاحقاً.</p>
           )}
 
-          {/* Image overlay */}
+          {/* الصورة أو المراية: بتفضل قدام الطفل لحد ما يجاوب أو يدوس «فهمت» */}
           {overlay && (
-            <div className="absolute inset-0 z-10 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-              <div className="bg-white text-slate-900 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl animate-pop-in">
-                <div className="aspect-square rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-50 to-pink-50 flex items-center justify-center">
-                  {overlay.loading ? (
-                    <div className="flex flex-col items-center gap-3 text-indigo-700">
-                      <Loader2 className="w-10 h-10 animate-spin" />
-                      <span className="font-bold text-sm">سارة بترسملك صورة...</span>
+            <div className="absolute inset-0 z-10 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-fade-in overflow-y-auto">
+              <div className={`bg-white text-slate-900 rounded-3xl p-3 sm:p-5 w-full shadow-2xl animate-pop-in my-auto ${overlay.kind === 'mouth' ? 'max-w-2xl' : 'max-w-md'}`}>
+                {overlay.kind === 'mouth' ? (
+                  <>
+                    <p className="text-center font-black text-base sm:text-lg mb-3">🪞 بص على بُقك وقلّد سارة</p>
+                    {camera ? (
+                      <MirrorView sound={overlay.sound} word={overlay.word} stream={camOn ? camStream.current : null} />
+                    ) : (
+                      <div className="rounded-3xl bg-gradient-to-br from-amber-50 to-pink-50 border border-amber-100 p-5 text-center space-y-2">
+                        <div className="text-7xl font-black text-indigo-700 leading-none">{overlay.sound}</div>
+                        {overlay.word && <p className="text-xl font-black">{overlay.word}</p>}
+                        {MOUTH_GUIDE[overlay.sound] && (
+                          <>
+                            <p className="text-sm font-bold text-gray-800">👄 {MOUTH_GUIDE[overlay.sound].tip}</p>
+                            <p className="text-sm text-gray-600">{MOUTH_GUIDE[overlay.sound].like}</p>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="aspect-square max-h-[55dvh] mx-auto rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-50 to-pink-50 flex items-center justify-center">
+                      {overlay.loading ? (
+                        <div className="flex flex-col items-center gap-3 text-indigo-700">
+                          <Loader2 className="w-10 h-10 animate-spin" />
+                          <span className="font-bold text-sm">سارة بترسملك صورة...</span>
+                        </div>
+                      ) : overlay.url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={overlay.url} alt={overlay.caption} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="flex flex-col items-center gap-2 text-gray-500">
+                          <ImageIcon className="w-12 h-12" />
+                          <span className="text-sm font-bold">{overlay.caption || 'تعذر عرض الصورة'}</span>
+                        </div>
+                      )}
                     </div>
-                  ) : overlay.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={overlay.url} alt={overlay.caption} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 text-gray-500">
-                      <ImageIcon className="w-12 h-12" />
-                      <span className="text-sm font-bold">{overlay.caption || 'تعذر عرض الصورة'}</span>
-                    </div>
-                  )}
-                </div>
-                {overlay.caption && <p className="text-center font-black text-lg mt-3">{overlay.caption}</p>}
+                    {overlay.caption && <p className="text-center font-black text-lg mt-3">{overlay.caption}</p>}
+                  </>
+                )}
+                <p className="text-center text-[11px] text-gray-500 mt-2">{overlay.kind === 'mouth' ? 'قول الكلمة لسارة وهي هتسمعك' : 'جاوب سارة وهي هتشيل الصورة لوحدها'}</p>
                 <div className="grid grid-cols-2 gap-2 mt-3">
                   <button type="button" onClick={understood} className="py-3 rounded-2xl bg-emerald-600 text-white font-black flex items-center justify-center gap-1.5">
                     <Check className="w-5 h-5" /> فهمت!
                   </button>
-                  {overlay.url ? (
+                  {overlay.kind === 'image' && overlay.url ? (
                     <button
                       type="button"
                       onClick={() => downloadFile(overlay.url!, `nutq-${overlay.caption || 'image'}.png`)}
@@ -506,37 +631,50 @@ export default function LiveCallSession({ onEndCall, sessionTopic = 'تأهيل 
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
-              {messages.map((m) => (
-                <div key={m.id} className={`flex ${m.sender === 'child' ? 'justify-start' : 'justify-end'}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.sender === 'child' ? 'bg-indigo-600' : 'bg-white/10'}`}>
-                    <p className="leading-relaxed">{m.text}</p>
-                    {m.image && (
-                      <div className="mt-2">
-                        {m.image.loading ? (
-                          <div className="w-48 h-48 rounded-xl bg-white/5 flex items-center justify-center">
-                            <Loader2 className="w-6 h-6 animate-spin" />
-                          </div>
-                        ) : m.image.url ? (
-                          <div className="space-y-1">
-                            <button type="button" onClick={() => setOverlay({ ...m.image!, msgId: m.id })} className="block">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={m.image.url} alt={m.image.caption} className="w-48 h-48 object-cover rounded-xl" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => downloadFile(m.image!.url!, `nutq-${m.image!.caption || 'image'}.png`)}
-                              className="text-xs font-bold text-indigo-200 flex items-center gap-1"
-                            >
-                              <Download className="w-3.5 h-3.5" /> تحميل الصورة
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-white/60">({m.image.caption || 'صورة'})</p>
-                        )}
-                      </div>
-                    )}
+              {messages.map((m, idx) => (
+                <React.Fragment key={m.id}>
+                  {!m.old && idx > 0 && messages[idx - 1].old && (
+                    <p className="text-center text-[11px] font-bold text-white/50 py-1">— المكالمة دي —</p>
+                  )}
+                  {m.old && idx === 0 && <p className="text-center text-[11px] font-bold text-white/50 py-1">من مكالماتك اللي فاتت</p>}
+                  <div className={`flex ${m.sender === 'child' ? 'justify-start' : 'justify-end'} ${m.old ? 'opacity-70' : ''}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.sender === 'child' ? 'bg-indigo-600' : 'bg-white/10'}`}>
+                      <p className="leading-relaxed">{m.text}</p>
+                      {m.mouth && (
+                        <button type="button" onClick={() => setOverlay({ kind: 'mouth', msgId: m.id, sound: m.mouth!.sound, word: m.mouth!.word })} className="mt-2 w-full rounded-xl bg-white/10 hover:bg-white/15 p-2 flex items-center gap-2 text-right">
+                          <span className="w-10 h-10 rounded-lg bg-white text-indigo-700 text-2xl font-black flex items-center justify-center">{m.mouth.sound}</span>
+                          <span className="text-xs font-bold">{m.mouth.word || 'وضع المراية'} • اضغط تفتحها</span>
+                        </button>
+                      )}
+                      {m.image && (
+                        <div className="mt-2">
+                          {m.image.loading ? (
+                            <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-xl bg-white/5 flex items-center justify-center">
+                              <Loader2 className="w-6 h-6 animate-spin" />
+                            </div>
+                          ) : m.image.url ? (
+                            <div className="space-y-1">
+                              <button type="button" onClick={() => setOverlay({ kind: 'image', ...m.image!, msgId: m.id })} className="block">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={m.image.url} alt={m.image.caption} loading="lazy" className="w-40 h-40 sm:w-48 sm:h-48 object-cover rounded-xl" />
+                              </button>
+                              {m.image.caption && <p className="text-xs font-bold">{m.image.caption}</p>}
+                              <button
+                                type="button"
+                                onClick={() => downloadFile(m.image!.url!, `nutq-${m.image!.caption || 'image'}.png`)}
+                                className="text-xs font-bold text-indigo-200 flex items-center gap-1"
+                              >
+                                <Download className="w-3.5 h-3.5" /> تحميل الصورة
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-white/60">({m.image.caption || 'صورة'})</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                </React.Fragment>
               ))}
               <div ref={chatEndRef} />
             </div>

@@ -113,6 +113,15 @@ export default function ParentDashboardPage() {
               <PlayCircle className="w-4 h-4 text-indigo-600" />
               <span>جلسة النهارده</span>
             </Link>
+            {DemoStore.getSettings().student_features?.enabled !== false && (
+              <Link
+                href="/parent/kids"
+                className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm rounded-xl shadow-md transition-colors flex items-center gap-1.5"
+              >
+                <span aria-hidden>⭐</span>
+                <span>ركن البطل</span>
+              </Link>
+            )}
             <Link
               href="/parent/consultation"
               className="px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white font-bold text-sm rounded-xl backdrop-blur-md transition-colors flex items-center gap-1.5"

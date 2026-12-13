@@ -460,6 +460,8 @@ export interface PlatformSettings {
   admin_whatsapp?: string;
   /** السوشيال ميديا وواتساب والاتصال (اللي فاضي مابيظهرش) */
   contact?: import('@/lib/site/contact').ContactSettings;
+  /** ركن البطل: مهمة اليوم والنجوم والألعاب والمراية... */
+  student_features?: import('@/lib/practice/settings').StudentFeatures;
 }
 
 export interface ManualPayNumber {

@@ -42,6 +42,7 @@ const LOCAL_KEYS = {
 };
 
 import { DEFAULT_CONTACT, normalizeContact } from '@/lib/site/contact';
+import { DEFAULT_STUDENT, normalizeStudent } from '@/lib/practice/settings';
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
   usd_egp_rate: 50,
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   manual_pay_numbers: [],
   admin_whatsapp: '',
   contact: DEFAULT_CONTACT,
+  student_features: DEFAULT_STUDENT,
 };
 
 type StoreEvent =
@@ -195,6 +197,7 @@ function settingsFromRows(rows: Array<{ key: string; value: any }> | null): Plat
   for (const r of rows || []) {
     if (r.key === 'usd_egp_rate') s.usd_egp_rate = Number(r.value) || DEFAULT_SETTINGS.usd_egp_rate;
     else if (r.key === 'contact') s.contact = normalizeContact(r.value);
+    else if (r.key === 'student_features') s.student_features = normalizeStudent(r.value);
     else if (r.key in s) (s as any)[r.key] = r.value;
   }
   return s;

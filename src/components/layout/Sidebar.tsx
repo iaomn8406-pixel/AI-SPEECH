@@ -11,7 +11,7 @@ import {
   Settings, 
   BookOpen, 
   Award,
-  PlusCircle, CalendarDays, MessageCircle } from 'lucide-react';
+  PlusCircle, CalendarDays, MessageCircle, Gamepad2 } from 'lucide-react';
 import { AppStore as DemoStore } from '@/lib/store/app-store';
 
 export default function Sidebar() {
@@ -20,6 +20,7 @@ export default function Sidebar() {
 
   const links = [
     { href: '/parent', label: 'نظرة عامة', icon: Home },
+    ...(DemoStore.getSettings().student_features?.enabled === false ? [] : [{ href: '/parent/kids', label: 'ركن البطل', icon: Gamepad2, badge: '⭐' }]),
     { href: '/sessions', label: 'مكتبة الجلسات', icon: Sparkles },
     { href: '/parent/consultation', label: 'الشات الاستشاري AI', icon: Bot, badge: 'ذكي' },
     { href: '/parent/progress', label: 'تقارير التقدم', icon: TrendingUp },

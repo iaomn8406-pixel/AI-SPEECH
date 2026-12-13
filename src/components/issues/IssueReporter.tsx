@@ -69,7 +69,10 @@ function install() {
         const endpoint = `${method} ${u!.pathname}`;
         addCrumb('api', `${endpoint} → ${res.status}`);
         // 401/402/403/429 من الـ API بتاعنا = حدود الباقة أو تسجيل الدخول (مش مشكلة)
-        const serverBug = res.status >= 500;
+        // 503 = الميزة مش متاحة دلوقتي بقصد (زي صوت السيرفر مش متظبط) والواجهة بترجع لبديل لوحدها — مش عطل
+        const serverBug = res.status >= 500 && res.status !== 503;
+        // طلبات الـ AI ليها بديل جوه الشاشة نفسها، فبنسجلها بس من غير بوب أب يقطع على الطفل
+        const aiCall = ours && u!.pathname.startsWith('/api/ai/');
         const dbBug = db && [400, 403, 404, 409].includes(res.status) && !u!.pathname.startsWith('/storage/');
         if (serverBug || dbBug) {
           let body = '';
@@ -85,7 +88,7 @@ function install() {
             title: `${endpoint} رجّع ${res.status}`,
             message: body,
             details: { endpoint, status: res.status, ms: Math.round(performance.now() - started), table: db ? u!.pathname.replace('/rest/v1/', '') : undefined },
-            popup: serverBug,
+            popup: serverBug && !aiCall,
           });
         }
       }

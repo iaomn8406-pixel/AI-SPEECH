@@ -21,7 +21,19 @@ const TOOLS = [
       required: ['prompt', 'caption'],
     },
   },
-  { name: 'dismiss_image', description: 'Hide the picture after the child understood.', parameters: { type: 'object', properties: {} } },
+  { name: 'dismiss_image', description: 'Hide the picture (or the mirror) after the child understood or answered.', parameters: { type: 'object', properties: {} } },
+  {
+    name: 'show_mouth',
+    description: 'Mirror mode: show the child their own camera like a mirror next to a card explaining how to place the tongue and lips for an Arabic letter they mispronounced.',
+    parameters: {
+      type: 'object',
+      properties: {
+        sound: { type: 'string', description: 'The single Arabic letter to practice, e.g. ر' },
+        word: { type: 'string', description: 'Arabic practice word containing the letter' },
+      },
+      required: ['sound'],
+    },
+  },
 ];
 
 const EXPRESS_TOOL = {

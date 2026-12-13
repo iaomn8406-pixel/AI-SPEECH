@@ -52,6 +52,9 @@ export async function POST(req: NextRequest) {
       image_prompt: String(parsed.image_prompt || '').slice(0, 400),
       image_caption: String(parsed.image_caption || '').slice(0, 80),
       dismiss_image: Boolean(parsed.dismiss_image),
+      show_mouth: Boolean(parsed.show_mouth) && typeof parsed.mouth_sound === 'string' && parsed.mouth_sound.length > 0,
+      mouth_sound: String(parsed.mouth_sound || '').trim().slice(0, 2),
+      mouth_word: String(parsed.mouth_word || '').slice(0, 40),
       target_word: String(parsed.target_word || '').slice(0, 60),
     });
   } catch (err) {

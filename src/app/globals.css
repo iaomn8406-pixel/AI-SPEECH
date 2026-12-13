@@ -500,3 +500,14 @@ html.theme-fade, html.theme-fade * { transition: background-color 0.45s ease, co
 @media (prefers-reduced-motion: reduce) {
   .nutq-promo-pop-in, .nutq-promo-pop-out { animation-duration: 0.01ms !important; }
 }
+
+/* ---------- ركن البطل ---------- */
+@keyframes nutqStarBurst { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--to-x, 0px)), calc(-50% + var(--to-y, 0px))) scale(1.2); opacity: 0; } }
+.nutq-star-burst > span { animation: nutqStarBurst 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes nutqShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.nutq-shake { animation: nutqShake 0.45s ease both; }
+@keyframes nutqBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.nutq-bob { animation: nutqBob 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .nutq-star-burst > span, .nutq-shake, .nutq-bob { animation: none !important; }
+}

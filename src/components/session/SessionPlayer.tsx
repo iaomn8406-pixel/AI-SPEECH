@@ -13,6 +13,16 @@ import CelebrationModal from './CelebrationModal';
 import SaraPopup, { type SaraPopupData } from '@/components/avatar/SaraPopup';
 import LiveCallSession from './LiveCallSession';
 import InteractiveReadingTrainer from '@/components/reading/InteractiveReadingTrainer';
+import { awardStars, studentSettings } from '@/lib/practice/api';
+import MirrorView from '@/components/kids/MirrorView';
+import { MOUTH_GUIDE } from '@/lib/practice/words';
+
+/** الحرف اللي بنوريه في المراية: أول حرف في الكلمة ليه شرح */
+function mirrorSound(target: string): string | null {
+  const clean = target.replace(/[ً-ْٰ]/g, '');
+  for (const ch of clean) if (MOUTH_GUIDE[ch]) return ch;
+  return null;
+}
 import ApiKeyNoticeModal from '@/components/common/ApiKeyNoticeModal';
 import { ArrowRight, RotateCcw, Volume2, Sparkles, X, PhoneCall, BookOpen, Layers, VolumeX, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
@@ -25,6 +35,7 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [mascotState, setMascotState] = useState<'idle' | 'speaking' | 'listening' | 'celebrating'>('idle');
   const [isListening, setIsListening] = useState(false);
+  const [mirrorOn, setMirrorOn] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [correctAttempts, setCorrectAttempts] = useState(0); // Must reach 2 to pass!
   const [feedback, setFeedback] = useState<SpokenFeedbackState | null>(null);
@@ -448,6 +459,9 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
       pronunciation_accuracy: accuracy,
       ai_summary: `أتم ${activeChild.name} الجلسة بـ ${correct} إجابة صحيحة من ${totalAttempts} محاولة (دقة ${accuracy}%).`,
     });
+    // نجوم ركن البطل (نجمة زيادة لو الدقة عالية)
+    const sCfg = studentSettings();
+    if (sCfg.stars_session) awardStars(activeChild.id, 'session', sCfg.stars_session + (accuracy >= 90 ? 2 : 0), session.title_ar).catch(() => undefined);
     const results = DemoStore.getSessionResults(activeChild.id);
     setCelebration({
       accuracy,
@@ -619,6 +633,21 @@ export default function SessionPlayer({ session }: SessionPlayerProps) {
               onAnswerSelected={handleOptionAnswer}
               spokenFeedback={feedback}
             />
+
+            {/* وضع المراية: الطفل يشوف بُقه وهو بينطق الحرف المستهدف */}
+            {studentSettings().mirror && currentActivity.expected_speech_target && mirrorSound(currentActivity.expected_speech_target) && (
+              <div className="mt-3 w-full flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMirrorOn((v) => !v)}
+                  aria-pressed={mirrorOn}
+                  className={`px-4 py-2 rounded-2xl text-sm font-black flex items-center gap-1.5 shadow-sm transition-colors ${mirrorOn ? 'bg-pink-500 text-white' : 'bg-white text-pink-600 border border-pink-100 hover:bg-pink-50'}`}
+                >
+                  🪞 {mirrorOn ? 'قفل المراية' : 'وضع المراية'}
+                </button>
+                {mirrorOn && <MirrorView sound={mirrorSound(currentActivity.expected_speech_target)!} word={currentActivity.expected_speech_target} className="w-full max-w-2xl" />}
+              </div>
+            )}
 
             {(isListening || isChecking) && (
               <div className="mt-4 w-full max-w-sm bg-white rounded-2xl border border-indigo-100 shadow-sm px-4 py-3 flex items-center gap-3 animate-fade-in" role="status" aria-live="polite">

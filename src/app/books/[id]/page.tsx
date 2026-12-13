@@ -8,6 +8,11 @@ import { useStoreVersion } from '@/lib/store/use-store';
 import { getBook } from '@/lib/books';
 import { speak, stopSpeaking } from '@/lib/voice/tts';
 import type { Book } from '@/types/models';
+import { AppStore } from '@/lib/store/app-store';
+import { listenAndJudge, stopListening } from '@/lib/practice/say';
+import { awardStars, logPractice, studentSettings } from '@/lib/practice/api';
+import { unlockAudio } from '@/lib/voice/tts';
+import { Mic, Check, RotateCcw } from 'lucide-react';
 
 /** قارئ الكتاب: صفحة صفحة بصورة كبيرة ونص واضح، وزرار يقرا الصفحة بصوت عالي */
 export default function BookReaderPage() {
@@ -114,7 +119,7 @@ function BookReader() {
                 {book.age_range && <p className="text-xs font-bold text-orange-700">مناسب لـ {book.age_range}</p>}
               </>
             ) : (
-              <p className="text-xl sm:text-2xl leading-[2.2] sm:leading-[2.3] font-bold text-gray-900 whitespace-pre-wrap">{text}</p>
+              <ReadAlong key={idx} text={text} />
             )}
             <button
               type="button"
@@ -151,6 +156,131 @@ function BookReader() {
           التالي <ChevronLeft className="w-5 h-5" />
         </button>
       </nav>
+    </div>
+  );
+}
+
+/** جمل الصفحة (عشان الطفل يقراها جملة جملة) */
+function sentencesOf(text: string): string[] {
+  const parts = text
+    .split(/(?<=[.!؟?،\n])\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  // الجمل القصيرة جداً بنضمها للي بعدها
+  const out: string[] = [];
+  for (const p of parts) {
+    if (out.length && out[out.length - 1].split(/\s+/).length < 3) out[out.length - 1] += ` ${p}`;
+    else out.push(p);
+  }
+  return out.length ? out : [text];
+}
+
+/**
+ * «اقرا مع سارة»: الطفل يقرا الصفحة بصوته جملة جملة، وسارة تسمعه وتشجعه.
+ * لو الميزة مقفولة أو مفيش طفل، النص بيظهر عادي.
+ */
+function ReadAlong({ text }: { text: string }) {
+  const child = AppStore.getActiveChild();
+  const enabled = studentSettings().read_along && studentSettings().enabled && !!child && AppStore.isLoggedIn();
+  const [on, setOn] = useState(false);
+  const sentences = sentencesOf(text);
+  const [cur, setCur] = useState(0);
+  const [state, setState] = useState<'idle' | 'listening'>('idle');
+  const [marks, setMarks] = useState<Record<number, boolean>>({});
+  const [msg, setMsg] = useState('');
+  const [level, setLevel] = useState(0);
+
+  useEffect(() => () => stopListening(), []);
+
+  const listen = async () => {
+    unlockAudio();
+    stopSpeaking();
+    setMsg('');
+    setState('listening');
+    const r = await listenAndJudge(sentences[cur], { onLevel: setLevel, timeoutMs: 8000 });
+    setLevel(0);
+    setState('idle');
+    if (r.status === 'no_ai') {
+      setMsg('قراية حلوة! 👏');
+      return next(true, 70);
+    }
+    if (r.status !== 'ok') return setMsg(r.feedback || 'مسمعتش، اقرا تاني بصوت أعلى');
+    setMsg(r.feedback || (r.correct ? 'برافو! 👏' : 'قربت! جرّب تاني'));
+    if (r.feedback) speak(r.feedback);
+    if (r.correct) next(true, r.score);
+  };
+
+  const next = (correct: boolean, score: number) => {
+    setMarks((m) => ({ ...m, [cur]: correct }));
+    if (child) logPractice(child.id, [{ item: sentences[cur].slice(0, 80), correct, score }], 'read');
+    if (cur + 1 < sentences.length) setCur(cur + 1);
+    else if (child) {
+      const ok = Object.values({ ...marks, [cur]: correct }).filter(Boolean).length;
+      awardStars(child.id, 'read', Math.min(5, ok), 'قرا صفحة من كتاب');
+      setMsg('خلصت الصفحة! ⭐');
+    }
+  };
+
+  if (!on) {
+    return (
+      <>
+        <p className="text-xl sm:text-2xl leading-[2.2] sm:leading-[2.3] font-bold text-gray-900 whitespace-pre-wrap">{text}</p>
+        {enabled && (
+          <button type="button" onClick={() => setOn(true)} className="self-start px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold flex items-center gap-2 hover:bg-emerald-700">
+            <Mic className="w-4 h-4" /> اقرا انت وسارة تسمعك
+          </button>
+        )}
+      </>
+    );
+  }
+
+  const finished = Object.keys(marks).length >= sentences.length;
+  return (
+    <div className="space-y-3">
+      <div className="text-xl sm:text-2xl leading-[2.2] sm:leading-[2.3] font-bold">
+        {sentences.map((x, n) => (
+          <span
+            key={n}
+            className={`rounded-lg px-1 transition-colors ${n === cur && !finished ? 'bg-amber-100 text-gray-900 ring-2 ring-amber-300' : marks[n] === true ? 'text-emerald-700' : marks[n] === false ? 'text-amber-700' : 'text-gray-400'}`}
+          >
+            {x}{' '}
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {!finished && (
+          <button
+            type="button"
+            onClick={listen}
+            disabled={state === 'listening'}
+            className={`px-5 py-3 rounded-2xl text-white font-black flex items-center gap-2 shadow ${state === 'listening' ? 'bg-rose-500 animate-pulse' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+          >
+            <Mic className="w-5 h-5" /> {state === 'listening' ? 'بسمعك...' : 'اقرا الجملة الملوّنة'}
+          </button>
+        )}
+        {!finished && state === 'idle' && msg && !marks[cur] && (
+          <button type="button" onClick={() => next(false, 30)} className="px-4 py-3 rounded-2xl bg-white border border-gray-200 text-sm font-bold text-gray-700 flex items-center gap-1.5">
+            <RotateCcw className="w-4 h-4" /> كمّل
+          </button>
+        )}
+        {finished && (
+          <span className="px-4 py-2.5 rounded-2xl bg-emerald-50 text-emerald-700 text-sm font-black flex items-center gap-1.5">
+            <Check className="w-4 h-4" /> قريت الصفحة كلها
+          </span>
+        )}
+        {state === 'listening' && (
+          <span className="flex items-end gap-1 h-7" aria-hidden>
+            {[0.5, 0.8, 1, 0.8, 0.5].map((m, n) => (
+              <span key={n} className="w-1.5 rounded-full bg-emerald-500 transition-[height] duration-75" style={{ height: `${Math.max(20, level * 100 * m)}%` }} />
+            ))}
+          </span>
+        )}
+      </div>
+      {msg && (
+        <p className="text-sm font-bold text-gray-700 bg-amber-50 rounded-xl px-3 py-2" aria-live="polite">
+          {msg}
+        </p>
+      )}
     </div>
   );
 }

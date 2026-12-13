@@ -505,6 +505,170 @@ end;
 $$;
 
 -- =========================================================================
+-- ركن البطل (مرحلة الطالب): نجوم وجوايز، مهمة اليوم، سجل التدريب، صوتي قبل وبعد، شات مكالمات سارة
+-- =========================================================================
+-- ولي الأمر صاحب الطفل
+create or replace function public.owns_child(p_child uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.children c where c.id = p_child and c.parent_id = auth.uid());
+$$;
+-- ولي الأمر أو الأخصائي المتابع أو الأدمن
+create or replace function public.can_view_child(p_child uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (select 1 from public.children c where c.id = p_child and (c.parent_id = auth.uid() or c.specialist_id = auth.uid()));
+$$;
+
+-- النجوم: كل نشاط بيدي نجوم، والصرف بيتم من الدالة redeem_reward بس
+create table if not exists public.star_events (
+  id bigserial primary key,
+  child_id uuid not null references public.children(id) on delete cascade,
+  source text not null check (source in ('session', 'mission', 'game', 'read', 'voice', 'call', 'bonus', 'redeem')),
+  amount int not null check (amount between -1000 and 20 and amount <> 0),
+  note text check (length(note) <= 120),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_star_events_child on public.star_events(child_id, created_at desc);
+
+-- حد أقصى للنجوم في اليوم (الأدمن بيغيره من student_features.daily_star_cap) عشان محدش يزوّدها
+create or replace function public.star_daily_cap()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_cap int;
+  v_today int;
+begin
+  if new.amount <= 0 or public.is_admin() then return new; end if;
+  select coalesce((value->>'daily_star_cap')::int, 150) into v_cap from public.platform_settings where key = 'student_features';
+  v_cap := coalesce(v_cap, 150);
+  select coalesce(sum(amount), 0) into v_today from public.star_events
+   where child_id = new.child_id and amount > 0 and created_at >= date_trunc('day', now());
+  if v_today >= v_cap then return null; end if;          -- بنتجاهل الزيادة بهدوء
+  if v_today + new.amount > v_cap then new.amount := v_cap - v_today; end if;
+  return new;
+end;
+$$;
+drop trigger if exists star_daily_cap on public.star_events;
+create trigger star_daily_cap before insert on public.star_events for each row execute function public.star_daily_cap();
+
+create or replace function public.child_stars(p_child uuid)
+returns int language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.can_view_child(p_child) then return 0; end if;
+  return coalesce((select sum(amount) from public.star_events where child_id = p_child), 0)::int;
+end;
+$$;
+
+-- الجوايز (الأدمن بيعدّلها): ملصقات وإكسسوارات لشخصية الطفل
+create table if not exists public.rewards (
+  id text primary key check (id ~ '^[a-z0-9_-]{2,40}$'),
+  title text not null check (length(title) between 1 and 60),
+  emoji text not null check (length(emoji) between 1 and 16),
+  cost int not null check (cost between 1 and 1000),
+  kind text not null default 'sticker' check (kind in ('sticker', 'accessory')),
+  sort int not null default 0,
+  is_active boolean not null default true
+);
+insert into public.rewards (id, title, emoji, cost, kind, sort) values
+  ('star-sticker', 'ملصق النجمة', '⭐', 5, 'sticker', 1),
+  ('rocket', 'صاروخ الأبطال', '🚀', 10, 'sticker', 2),
+  ('lion', 'أسد شجاع', '🦁', 15, 'sticker', 3),
+  ('rainbow', 'قوس قزح', '🌈', 20, 'sticker', 4),
+  ('dino', 'ديناصور صغير', '🦖', 25, 'sticker', 5),
+  ('crown', 'تاج البطل', '👑', 30, 'accessory', 6),
+  ('cap', 'كاب رياضي', '🧢', 30, 'accessory', 7),
+  ('glasses', 'نضارة كول', '🕶️', 40, 'accessory', 8),
+  ('cape', 'عباية البطل الخارق', '🦸', 60, 'accessory', 9),
+  ('trophy', 'كاس البطولة', '🏆', 100, 'sticker', 10)
+on conflict (id) do nothing;
+
+create table if not exists public.child_rewards (
+  child_id uuid not null references public.children(id) on delete cascade,
+  reward_id text not null references public.rewards(id) on delete cascade,
+  equipped boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (child_id, reward_id)
+);
+
+-- صرف النجوم على جايزة (بيتأكد إن الطفل بتاعك وإن النجوم تكفي)
+create or replace function public.redeem_reward(p_child uuid, p_reward text)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_cost int;
+  v_balance int;
+begin
+  if not public.owns_child(p_child) then raise exception 'forbidden'; end if;
+  select cost into v_cost from public.rewards where id = p_reward and is_active;
+  if v_cost is null then raise exception 'الجايزة دي مش متاحة'; end if;
+  if exists (select 1 from public.child_rewards where child_id = p_child and reward_id = p_reward) then raise exception 'خدتها قبل كده'; end if;
+  perform pg_advisory_xact_lock(hashtext(p_child::text));
+  select coalesce(sum(amount), 0) into v_balance from public.star_events where child_id = p_child;
+  if v_balance < v_cost then raise exception 'النجوم مش كفاية'; end if;
+  insert into public.star_events (child_id, source, amount, note) values (p_child, 'redeem', -v_cost, p_reward);
+  insert into public.child_rewards (child_id, reward_id) values (p_child, p_reward);
+  return v_balance - v_cost;
+end;
+$$;
+
+-- لبس إكسسوار واحد بس في نفس الوقت
+create or replace function public.equip_reward(p_child uuid, p_reward text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.owns_child(p_child) then raise exception 'forbidden'; end if;
+  update public.child_rewards set equipped = (reward_id = p_reward and not equipped)
+   where child_id = p_child and reward_id in (select id from public.rewards where kind = 'accessory');
+end;
+$$;
+
+-- كل كلمة اتدرب عليها (عشان التكرار المتباعد: اللي بيغلط فيه يرجعله)
+create table if not exists public.practice_log (
+  id bigserial primary key,
+  child_id uuid not null references public.children(id) on delete cascade,
+  item text not null check (length(item) between 1 and 80),
+  sound text check (length(sound) <= 8),
+  correct boolean not null,
+  score int check (score between 0 and 100),
+  source text not null default 'mission' check (source in ('mission', 'game', 'read', 'call', 'session', 'voice')),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_practice_child on public.practice_log(child_id, created_at desc);
+
+-- مهمة اليوم
+create table if not exists public.mission_days (
+  child_id uuid not null references public.children(id) on delete cascade,
+  day date not null,
+  items jsonb not null default '[]',
+  done int not null default 0,
+  total int not null default 0,
+  score int not null default 0,
+  completed_at timestamptz,
+  primary key (child_id, day)
+);
+
+-- صوتي قبل وبعد: تسجيلات أسبوعية لنفس الكلمات (الملفات في باكت خاص voice-journal)
+create table if not exists public.voice_samples (
+  id uuid primary key default gen_random_uuid(),
+  child_id uuid not null references public.children(id) on delete cascade,
+  word text not null check (length(word) between 1 and 60),
+  path text not null check (length(path) <= 300),
+  score int check (score between 0 and 100),
+  heard text check (length(heard) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_voice_samples_child on public.voice_samples(child_id, word, created_at);
+
+-- شات مكالمات سارة (الكلام والصور وكروت المراية) بيتحفظ للطفل
+create table if not exists public.child_call_messages (
+  id bigserial primary key,
+  child_id uuid not null references public.children(id) on delete cascade,
+  sender text not null check (sender in ('sara', 'child')),
+  kind text not null default 'text' check (kind in ('text', 'image', 'mouth')),
+  text text check (length(text) <= 2000),
+  image_url text check (image_url is null or (image_url ~ '^https://' and length(image_url) <= 600)),
+  caption text check (length(caption) <= 120),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_call_msgs_child on public.child_call_messages(child_id, created_at desc);
+
+-- =========================================================================
 -- بانرات العروض: الأدمن بيعمل عرض فيظهر كبانر عريض في لوحة العميل
 -- =========================================================================
 create table if not exists public.promo_banners (
@@ -1908,6 +2072,13 @@ alter table public.user_bonuses enable row level security;
 alter table public.page_views enable row level security;
 alter table public.issues enable row level security;
 alter table public.promo_banners enable row level security;
+alter table public.star_events enable row level security;
+alter table public.rewards enable row level security;
+alter table public.child_rewards enable row level security;
+alter table public.practice_log enable row level security;
+alter table public.mission_days enable row level security;
+alter table public.voice_samples enable row level security;
+alter table public.child_call_messages enable row level security;
 alter table public.follows enable row level security;
 alter table public.video_categories enable row level security;
 alter table public.videos enable row level security;
@@ -2060,6 +2231,27 @@ create policy page_views_admin on public.page_views for select using (public.is_
 create policy issues_admin on public.issues for all using (public.is_admin()) with check (public.is_admin());
 -- بانرات العروض: الأدمن بس يدير، والعميل بيقرا من my_promo_banners()
 create policy promo_banners_admin on public.promo_banners for all using (public.is_admin()) with check (public.is_admin());
+
+-- ركن البطل: ولي الأمر بيكتب لطفله بس، والأخصائي المتابع والأدمن بيقروا
+create policy star_events_select on public.star_events for select using (public.can_view_child(child_id));
+-- النجوم الموجبة بس (الصرف من redeem_reward)، ولي الأمر لطفله
+create policy star_events_insert on public.star_events for insert with check (public.owns_child(child_id) and amount between 1 and 20 and source <> 'redeem');
+create policy star_events_admin on public.star_events for all using (public.is_admin()) with check (public.is_admin());
+create policy rewards_select on public.rewards for select using (true);
+create policy rewards_admin on public.rewards for all using (public.is_admin()) with check (public.is_admin());
+create policy child_rewards_select on public.child_rewards for select using (public.can_view_child(child_id));
+create policy child_rewards_admin on public.child_rewards for all using (public.is_admin()) with check (public.is_admin());
+create policy practice_select on public.practice_log for select using (public.can_view_child(child_id));
+create policy practice_insert on public.practice_log for insert with check (public.owns_child(child_id));
+create policy mission_select on public.mission_days for select using (public.can_view_child(child_id));
+create policy mission_insert on public.mission_days for insert with check (public.owns_child(child_id));
+create policy mission_update on public.mission_days for update using (public.owns_child(child_id)) with check (public.owns_child(child_id));
+create policy voice_samples_select on public.voice_samples for select using (public.can_view_child(child_id));
+create policy voice_samples_insert on public.voice_samples for insert with check (public.owns_child(child_id) and path like auth.uid()::text || '/' || child_id::text || '/%');
+create policy voice_samples_delete on public.voice_samples for delete using (public.owns_child(child_id));
+create policy call_msgs_select on public.child_call_messages for select using (public.can_view_child(child_id));
+create policy call_msgs_insert on public.child_call_messages for insert with check (public.owns_child(child_id));
+create policy call_msgs_delete on public.child_call_messages for delete using (public.owns_child(child_id));
 
 -- follows
 create policy follows_select on public.follows for select using (
@@ -2255,6 +2447,12 @@ revoke execute on function public.admin_user_journey(uuid) from public, anon;
 grant execute on function public.admin_traffic(int) to authenticated;
 revoke execute on function public.my_promo_banners() from public, anon;
 grant execute on function public.my_promo_banners() to authenticated;
+revoke execute on function public.redeem_reward(uuid, text) from public, anon;
+grant execute on function public.redeem_reward(uuid, text) to authenticated;
+revoke execute on function public.equip_reward(uuid, text) from public, anon;
+grant execute on function public.equip_reward(uuid, text) to authenticated;
+revoke execute on function public.child_stars(uuid) from public, anon;
+grant execute on function public.child_stars(uuid) to authenticated;
 grant execute on function public.admin_funnel(int) to authenticated;
 grant execute on function public.admin_user_journey(uuid) to authenticated;
 grant execute on function public.admin_stats() to authenticated;
@@ -2299,6 +2497,25 @@ drop policy if exists "knowledge_admin_delete" on storage.objects;
 create policy "knowledge_admin_read" on storage.objects for select using (bucket_id = 'knowledge' and public.is_admin());
 create policy "knowledge_admin_write" on storage.objects for insert with check (bucket_id = 'knowledge' and public.is_admin());
 create policy "knowledge_admin_delete" on storage.objects for delete using (bucket_id = 'knowledge' and public.is_admin());
+
+-- صوتي قبل وبعد: باكت خاص. المسار: {ولي الأمر}/{الطفل}/{ملف}. ولي الأمر بيرفع ويمسح، والأخصائي المتابع بيسمع
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('voice-journal', 'voice-journal', false, 5242880, array['audio/wav', 'audio/x-wav', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "voice_journal_read" on storage.objects;
+drop policy if exists "voice_journal_write" on storage.objects;
+drop policy if exists "voice_journal_delete" on storage.objects;
+create policy "voice_journal_read" on storage.objects for select using (
+  bucket_id = 'voice-journal' and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or public.can_view_child(nullif((storage.foldername(name))[2], '')::uuid)
+  )
+);
+create policy "voice_journal_write" on storage.objects for insert with check (
+  bucket_id = 'voice-journal' and (storage.foldername(name))[1] = auth.uid()::text
+  and public.owns_child(nullif((storage.foldername(name))[2], '')::uuid)
+);
+create policy "voice_journal_delete" on storage.objects for delete using (bucket_id = 'voice-journal' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- =========================================================================
 -- 9) البيانات الأساسية (Seed) — بتتضاف مرة واحدة ومش بتمسح تعديلاتك
